@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { Trash, Edit2 } from "lucide-react";
 import { optimizeImageFile } from "@/lib/imageOptimizer";
+import { isValidUrl } from "@/lib/validators";
 
 export default function AdminProjects() {
   const [data, setData] = useState<any[]>([]);
@@ -25,20 +26,76 @@ export default function AdminProjects() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = isEditing ? `/api/projects/${currentId}` : "/api/projects";
-    const method = isEditing ? "PUT" : "POST";
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(formData) });
-    if (res.ok) {
-      toast.success(`Project ${isEditing ? "updated" : "added"}`);
-      fetchProjects();
-      resetForm();
-    } else toast.error("Error saving");
+    if (!formData.title.trim()) {
+      toast.warning("Please enter a Project Title.");
+      return;
+    }
+    if (!formData.category.trim()) {
+      toast.warning("Please enter a Project Category (e.g. Web, DevOps).");
+      return;
+    }
+    if (!formData.shortDesc.trim()) {
+      toast.warning("Please enter a Short Description for the project.");
+      return;
+    }
+    if (!formData.technologies.trim()) {
+      toast.warning("Please list at least one Technology (comma separated).");
+      return;
+    }
+    if (!isValidUrl(formData.githubUrl)) {
+      toast.warning("Please enter a valid GitHub URL starting with http:// or https://");
+      return;
+    }
+    if (!isValidUrl(formData.liveUrl)) {
+      toast.warning("Please enter a valid Live URL starting with http:// or https://");
+      return;
+    }
+
+    try {
+      const url = isEditing ? `/api/projects/${currentId}` : "/api/projects";
+      const method = isEditing ? "PUT" : "POST";
+      const cleanTitle = formData.title.trim();
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formData,
+          title: cleanTitle,
+          category: formData.category.trim(),
+          shortDesc: formData.shortDesc.trim(),
+          technologies: formData.technologies.trim(),
+          githubUrl: formData.githubUrl.trim(),
+          liveUrl: formData.liveUrl.trim(),
+        }),
+      });
+      if (res.ok) {
+        toast.success(`Project "${cleanTitle}" ${isEditing ? "updated" : "added"} successfully!`);
+        fetchProjects();
+        resetForm();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to save project.");
+      }
+    } catch {
+      toast.error("Network error while saving project.");
+    }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure?")) return;
-    await fetch(`/api/projects/${id}`, { method: "DELETE" });
-    fetchProjects();
+  const handleDelete = async (item: any) => {
+    if (!confirm(`Delete project "${item.title}"?`)) return;
+    try {
+      const res = await fetch(`/api/projects/${item.id}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.success(`Project "${item.title}" deleted successfully!`);
+        if (currentId === item.id) resetForm();
+        fetchProjects();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to delete project.");
+      }
+    } catch {
+      toast.error("Network error while deleting project.");
+    }
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -88,7 +145,7 @@ export default function AdminProjects() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditing ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
           <h2 className="text-xl font-bold mb-4">{isEditing ? "Edit Project" : "Add Project"}</h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <input type="text" placeholder="Title" className="w-full bg-surface border border-border rounded p-3 text-white" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />
             <input type="text" placeholder="Category" className="w-full bg-surface border border-border rounded p-3 text-white" value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})} required />
             <textarea placeholder="Short Description" rows={2} className="w-full bg-surface border border-border rounded p-3 text-white" value={formData.shortDesc} onChange={e => setFormData({...formData, shortDesc: e.target.value})} required></textarea>
@@ -124,8 +181,8 @@ export default function AdminProjects() {
                 <p className="text-text-muted">{item.shortDesc}</p>
               </div>
               <div className="flex gap-2">
-                <button onClick={() => handleEdit(item)} className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={18}/></button>
-                <button onClick={() => handleDelete(item.id)} className="p-2 text-error hover:bg-error/10 rounded"><Trash size={18}/></button>
+                <button type="button" onClick={() => handleEdit(item)} title="Edit Project" className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={18}/></button>
+                <button type="button" onClick={() => handleDelete(item)} title="Delete Project" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={18}/></button>
               </div>
             </div>
           ))}

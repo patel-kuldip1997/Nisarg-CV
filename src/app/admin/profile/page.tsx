@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { Save, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff } from "lucide-react";
 import { optimizeImageFile } from "@/lib/imageOptimizer";
+import { isValidEmail, isValidUrl } from "@/lib/validators";
 import {
   HeroBadgeItem,
   PhotoConfig,
@@ -300,6 +301,30 @@ export default function AdminProfile() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!String(formData.name || "").trim()) {
+      toast.warning("Please enter your Full Name before saving.");
+      return;
+    }
+    if (!String(formData.primaryTitle || "").trim()) {
+      toast.warning("Please enter your Primary Title / Designation.");
+      return;
+    }
+    if (!isValidEmail(formData.email || "")) {
+      toast.warning("Please enter a valid Email Address (e.g. name@domain.com).");
+      return;
+    }
+    if (!isValidUrl(formData.githubUrl || "")) {
+      toast.warning("GitHub URL must start with http:// or https://");
+      return;
+    }
+    if (!isValidUrl(formData.linkedinUrl || "")) {
+      toast.warning("LinkedIn URL must start with http:// or https://");
+      return;
+    }
+    if (statsList.some((s) => !s.label.trim() || !s.value.trim())) {
+      toast.warning("Every Statistic item needs both a Label and a Value.");
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
@@ -316,9 +341,10 @@ export default function AdminProfile() {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        toast.success("Profile updated successfully!");
+        toast.success("Profile, statistics & portfolio details updated successfully!");
       } else {
-        toast.error("Failed to update profile.");
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to update profile.");
       }
     } catch {
       toast.error("An error occurred.");
@@ -346,7 +372,7 @@ export default function AdminProfile() {
         </button>
       </div>
 
-      <form className="space-y-8" onSubmit={handleSubmit}>
+      <form className="space-y-8" onSubmit={handleSubmit} noValidate>
         <div className="glass-card p-6 sm:p-8 border border-border">
           <h2 className="text-xl font-bold mb-6 border-b border-border pb-4">Basic Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

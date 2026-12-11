@@ -30,11 +30,11 @@ import ThemeRenderer, { ViewportMode } from "@/components/ThemeRenderer";
 
 const CATEGORIES = [
   "All",
+  "Corporate & Executive",
   "Minimal & Clean",
+  "Warm & Luxury",
   "Dark & Tech",
-  "Creative & Bold",
-  "Editorial & Luxury",
-  "Grid & Systems",
+  "Editorial & Agency",
 ] as const;
 
 export default function ThemesStudioPage() {
@@ -204,7 +204,7 @@ export default function ThemesStudioPage() {
                 <button
                   type="button"
                   onClick={() => setViewport("mobile")}
-                  title="Mobile (375px)"
+                  title="Mobile (390px)"
                   className={`p-1.5 rounded-md ${viewport === "mobile" ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"}`}
                 >
                   <Smartphone size={14} />
@@ -332,7 +332,7 @@ export default function ThemesStudioPage() {
 
                     {/* Mini Structural Skeleton matching Archetype */}
                     <div className="grid grid-cols-12 gap-2 items-center my-auto">
-                      {theme.archetype === "dashboard-telemetry" && (
+                      {theme.archetype === "tech-sidebar" && (
                         <div
                           className="col-span-3 h-20 rounded p-1.5 space-y-1"
                           style={{ background: c.surface, border: `1px solid ${c.border}` }}
@@ -343,7 +343,7 @@ export default function ThemesStudioPage() {
                         </div>
                       )}
                       <div
-                        className={theme.archetype === "dashboard-telemetry" ? "col-span-9 space-y-2" : "col-span-8 space-y-2"}
+                        className={theme.archetype === "tech-sidebar" ? "col-span-9 space-y-2" : "col-span-8 space-y-2"}
                       >
                         <div className="h-3.5 w-4/5 rounded-sm font-black text-xs truncate">
                           {theme.name}
@@ -354,7 +354,7 @@ export default function ThemesStudioPage() {
                           <span className="h-4 w-10 rounded-sm border" style={{ borderColor: c.border, borderRadius: theme.buttonRadius }} />
                         </div>
                       </div>
-                      {theme.archetype !== "dashboard-telemetry" && (
+                      {theme.archetype !== "tech-sidebar" && (
                         <div className="col-span-4 flex justify-end">
                           <div
                             className="w-14 h-14 border"
@@ -362,7 +362,7 @@ export default function ThemesStudioPage() {
                               background: c.surface,
                               borderColor: c.border,
                               borderRadius:
-                                theme.archetype === "glass-aurora" || theme.archetype === "neumorphic-soft"
+                                theme.archetype === "centered-minimal" || theme.archetype === "indigo-soft"
                                   ? "9999px"
                                   : theme.cardRadius,
                               boxShadow: c.shadow,
@@ -526,7 +526,7 @@ export default function ThemesStudioPage() {
                   style={{
                     width:
                       viewport === "mobile"
-                        ? "375px"
+                        ? "390px"
                         : viewport === "tablet"
                           ? "768px"
                           : "100%",
@@ -558,9 +558,10 @@ export default function ThemesStudioPage() {
                       { name: "Secondary", val: selectedTheme.colors.secondary },
                       { name: "Accent", val: selectedTheme.colors.accent },
                       { name: "Background", val: selectedTheme.colors.background },
+                      { name: "Section Alt", val: selectedTheme.colors.sectionAlt },
                       { name: "Surface", val: selectedTheme.colors.surface },
                       { name: "Surface Alt", val: selectedTheme.colors.surfaceAlt },
-                      { name: "Text Primary", val: selectedTheme.colors.text },
+                      { name: "Heading / Text", val: selectedTheme.colors.text },
                       { name: "Text Muted", val: selectedTheme.colors.textMuted },
                       { name: "Border", val: selectedTheme.colors.border },
                     ].map((sw) => (

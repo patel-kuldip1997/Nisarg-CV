@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { User, Mail, Lock, Upload, KeyRound, ShieldAlert } from "lucide-react";
 import { toast } from "react-toastify";
 import { optimizeImageFile } from "@/lib/imageOptimizer";
+import { isValidEmail } from "@/lib/validators";
 
 export default function AccountSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -61,6 +62,18 @@ export default function AccountSettingsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.username.trim() || formData.username.trim().length < 3) {
+      toast.warning("Username must be at least 3 characters.");
+      return;
+    }
+    if (!isValidEmail(formData.email || "")) {
+      toast.warning("Please enter a valid Email Address.");
+      return;
+    }
+    if (formData.password && formData.password.length < 6) {
+      toast.warning("New Password must be at least 6 characters long.");
+      return;
+    }
     setSaving(true);
     try {
       const payload: any = {
@@ -129,7 +142,7 @@ export default function AccountSettingsPage() {
 
         <div className="lg:col-span-2 glass-card p-8 border border-border">
           <h2 className="text-xl font-bold mb-6">Account Details</h2>
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
             <div className="space-y-2">
               <label className="text-sm font-medium text-text-muted">Username</label>
               <div className="relative">

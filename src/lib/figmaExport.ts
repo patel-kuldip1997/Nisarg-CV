@@ -6,6 +6,11 @@ export function exportThemeTokensJson(themes: DesignThemeSpec[]): string {
       $schema: "https://design-tokens.org/portfolio-system.json",
       generatedAt: new Date().toISOString(),
       totalThemes: themes.length,
+      viewports: {
+        desktop: 1440,
+        tablet: 768,
+        mobile: 390,
+      },
       themes: themes.map((t) => ({
         id: t.id,
         number: t.number,
@@ -18,9 +23,9 @@ export function exportThemeTokensJson(themes: DesignThemeSpec[]): string {
           bodyFont: t.bodyFont,
           monoFont: t.monoFont,
           scale: {
-            h1: { size: 56, lineHeight: 1.08, weight: 800 },
-            h2: { size: 36, lineHeight: 1.18, weight: 700 },
-            h3: { size: 22, lineHeight: 1.3, weight: 700 },
+            h1: { size: 52, lineHeight: 1.1, weight: 800 },
+            h2: { size: 34, lineHeight: 1.2, weight: 700 },
+            h3: { size: 20, lineHeight: 1.35, weight: 700 },
             body: { size: 16, lineHeight: 1.65, weight: 400 },
             caption: { size: 12, lineHeight: 1.4, weight: 600 },
           },
@@ -44,14 +49,14 @@ export function exportThemeTokensJson(themes: DesignThemeSpec[]): string {
 }
 
 /**
- * Generates a standalone Figma Plugin API script that creates:
- * - A Cover Page comparing all included themes
- * - Dedicated pages per theme with Color Styles, Typography Hierarchy, Component Variants,
- *   and Desktop (1440px), Tablet (768px), Mobile (375px) Auto Layout frames.
+ * Generates a complete Figma Plugin script organizing:
+ * - Page 1: Main Portfolio Gallery (all 20 theme comparison cards)
+ * - Pages 2-21: Dedicated page per theme with Color Styles, Typography System,
+ *   UI Component Library, and Desktop (1440px), Tablet (768px), Mobile (390px) Auto Layout frames.
  */
 export function generateFigmaPluginScript(
   themes: DesignThemeSpec[] = PORTFOLIO_THEMES,
-  profileName = "Portfolio Redesign"
+  profileName = "Personal Portfolio"
 ): string {
   const compactData = themes.map((t) => ({
     number: t.number,
@@ -60,16 +65,16 @@ export function generateFigmaPluginScript(
     headingFont: t.headingFont,
     bodyFont: t.bodyFont,
     colors: t.colors,
-    radius: parseInt(t.cardRadius, 10) || 12,
+    radius: parseInt(t.cardRadius, 10) || 10,
   }));
 
   return `// Run inside Figma Desktop: Plugins -> Development -> New Plugin -> code.js
-// Generates ${themes.length} Portfolio Themes with Auto Layout, Color Styles & Desktop/Tablet/Mobile Frames.
+// Organizes Page 1 (Main Portfolio Gallery) + Pages 2-21 (Individual Themes with 1440px, 768px, 390px frames).
 
 const THEMES = ${JSON.stringify(compactData, null, 2)};
 
 function hexToRgb(hex) {
-  const clean = (hex || "#111111").replace("#", "").slice(0, 6);
+  const clean = (hex || "#172B4D").replace("#", "").slice(0, 6);
   const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.padEnd(6, "0");
   const num = parseInt(full, 16);
   return { r: ((num >> 16) & 255) / 255, g: ((num >> 8) & 255) / 255, b: (num & 255) / 255 };
@@ -83,28 +88,28 @@ async function run() {
   await figma.loadFontAsync({ family: "Inter", style: "Regular" });
   await figma.loadFontAsync({ family: "Inter", style: "Bold" });
 
-  // 1. Cover / Theme Preview Overview Page
-  const coverPage = figma.currentPage;
-  coverPage.name = "00 · Cover & 20 Themes Overview";
+  // Page 1: Main Portfolio Gallery
+  const galleryPage = figma.currentPage;
+  galleryPage.name = "Page 1 · Main Portfolio Gallery";
 
-  const coverBoard = figma.createFrame();
-  coverBoard.name = "Theme Showcase Grid";
-  coverBoard.layoutMode = "VERTICAL";
-  coverBoard.primaryAxisSizingMode = "AUTO";
-  coverBoard.counterAxisSizingMode = "AUTO";
-  coverBoard.itemSpacing = 32;
-  coverBoard.paddingTop = coverBoard.paddingBottom = coverBoard.paddingLeft = coverBoard.paddingRight = 64;
-  coverBoard.fills = solid("#09090b");
+  const board = figma.createFrame();
+  board.name = "20 Premium Portfolio Themes Overview";
+  board.layoutMode = "VERTICAL";
+  board.primaryAxisSizingMode = "AUTO";
+  board.counterAxisSizingMode = "AUTO";
+  board.itemSpacing = 32;
+  board.paddingTop = board.paddingBottom = board.paddingLeft = board.paddingRight = 64;
+  board.fills = solid("#F5F6F7");
 
-  const headerText = figma.createText();
-  headerText.characters = "${profileName.replace(/"/g, '\\"')} — 20 Portfolio Design Systems";
-  headerText.fontSize = 36;
-  headerText.fontName = { family: "Inter", style: "Bold" };
-  headerText.fills = solid("#ffffff");
-  coverBoard.appendChild(headerText);
+  const heading = figma.createText();
+  heading.characters = "${profileName.replace(/"/g, '\\"')} — 20 Portfolio Design Systems";
+  heading.fontSize = 36;
+  heading.fontName = { family: "Inter", style: "Bold" };
+  heading.fills = solid("#172B4D");
+  board.appendChild(heading);
 
   const grid = figma.createFrame();
-  grid.name = "Themes Matrix";
+  grid.name = "Comparison Grid";
   grid.layoutMode = "HORIZONTAL";
   grid.layoutWrap = "WRAP";
   grid.resize(1600, 100);
@@ -116,18 +121,18 @@ async function run() {
 
   for (const theme of THEMES) {
     const card = figma.createFrame();
-    card.name = \`\${String(theme.number).padStart(2, "0")} - \${theme.name}\`;
+    card.name = \`Theme \${String(theme.number).padStart(2, "0")} · \${theme.name}\`;
     card.layoutMode = "VERTICAL";
     card.resize(360, 220);
     card.paddingTop = card.paddingBottom = card.paddingLeft = card.paddingRight = 24;
     card.itemSpacing = 12;
-    card.cornerRadius = Math.min(theme.radius, 24);
+    card.cornerRadius = Math.min(theme.radius, 20);
     card.fills = solid(theme.colors.background);
-    card.strokes = solid(theme.colors.primary, 0.35);
+    card.strokes = solid(theme.colors.border);
     card.strokeWeight = 1;
 
     const title = figma.createText();
-    title.characters = \`#\${String(theme.number).padStart(2, "0")} \${theme.name}\`;
+    title.characters = \`\${String(theme.number).padStart(2, "0")}. \${theme.name}\`;
     title.fontSize = 18;
     title.fontName = { family: "Inter", style: "Bold" };
     title.fills = solid(theme.colors.text);
@@ -143,8 +148,7 @@ async function run() {
     swatchRow.layoutMode = "HORIZONTAL";
     swatchRow.itemSpacing = 8;
     swatchRow.fills = [];
-    for (const hex of [theme.colors.primary, theme.colors.secondary, theme.colors.accent, theme.colors.surface]) {
-      if (!hex.startsWith("#")) continue;
+    for (const hex of [theme.colors.primary, theme.colors.secondary, theme.colors.background, theme.colors.surface]) {
       const dot = figma.createEllipse();
       dot.resize(24, 24);
       dot.fills = solid(hex);
@@ -153,17 +157,17 @@ async function run() {
     card.appendChild(swatchRow);
     grid.appendChild(card);
   }
-  coverBoard.appendChild(grid);
+  board.appendChild(grid);
 
-  // 2. Individual Theme Pages with Desktop (1440), Tablet (768), Mobile (375)
+  // Pages 2-21: Dedicated Page per Theme (Desktop 1440px, Tablet 768px, Mobile 390px + Component Library)
   for (const theme of THEMES) {
     const page = figma.createPage();
-    page.name = \`\${String(theme.number).padStart(2, "0")} · \${theme.name}\`;
+    page.name = \`Page \${theme.number + 1} · \${theme.name}\`;
 
     const viewports = [
-      { label: "Desktop · 1440px", width: 1440, height: 1024 },
-      { label: "Tablet · 768px", width: 768, height: 1024 },
-      { label: "Mobile · 375px", width: 375, height: 812 },
+      { label: "Desktop · 1440px", width: 1440, height: 1120 },
+      { label: "Tablet · 768px", width: 768, height: 1120 },
+      { label: "Mobile · 390px", width: 390, height: 844 },
     ];
 
     let offsetX = 0;
@@ -176,26 +180,36 @@ async function run() {
       frame.layoutMode = "VERTICAL";
       frame.paddingTop = frame.paddingBottom = 48;
       frame.paddingLeft = frame.paddingRight = vp.width > 800 ? 80 : 24;
-      frame.itemSpacing = 32;
+      frame.itemSpacing = 28;
       frame.fills = solid(theme.colors.background);
 
       const heroTitle = figma.createText();
       heroTitle.characters = \`\${theme.name}\\n\${theme.tagline}\`;
-      heroTitle.fontSize = vp.width > 800 ? 44 : 28;
+      heroTitle.fontSize = vp.width > 800 ? 40 : 26;
       heroTitle.fontName = { family: "Inter", style: "Bold" };
       heroTitle.fills = solid(theme.colors.text);
       frame.appendChild(heroTitle);
 
-      for (const secName of ["Hero & CTA", "About & Stats", "Skills & Expertise", "Experience Timeline", "Projects Showcase", "Services", "Achievements", "Testimonials", "Contact & Footer"]) {
+      for (const secName of [
+        "A. Header & Navigation",
+        "B. Hero Section & Resume CTA",
+        "C. About Me & Highlights",
+        "D. Skills & Technologies",
+        "E. Work Experience Timeline",
+        "F. Projects Portfolio Grid",
+        "G. Education & Certifications",
+        "H. Contact Form & Socials",
+        "I. Footer"
+      ]) {
         const sec = figma.createFrame();
         sec.name = secName;
         sec.layoutMode = "HORIZONTAL";
-        sec.resize(vp.width - (vp.width > 800 ? 160 : 48), 72);
+        sec.resize(vp.width - (vp.width > 800 ? 160 : 48), 64);
         sec.paddingLeft = sec.paddingRight = 20;
         sec.paddingTop = sec.paddingBottom = 16;
         sec.cornerRadius = Math.min(theme.radius, 18);
-        sec.fills = solid(theme.colors.surface.startsWith("#") ? theme.colors.surface : "#14141f");
-        sec.strokes = solid(theme.colors.primary, 0.35);
+        sec.fills = solid(theme.colors.surface);
+        sec.strokes = solid(theme.colors.border);
         sec.strokeWeight = 1;
 
         const secLabel = figma.createText();
@@ -212,7 +226,7 @@ async function run() {
     }
   }
 
-  figma.closePlugin("Created " + THEMES.length + " Portfolio Theme Pages & Design Systems!");
+  figma.closePlugin("Generated Page 1 Gallery + " + THEMES.length + " Dedicated Theme Pages!");
 }
 
 run();
@@ -221,14 +235,11 @@ run();
 
 export function themeToDbPayload(theme: DesignThemeSpec, currentSettings: any) {
   const cardStyleMap: Record<string, string> = {
-    "glass-aurora": "glassmorphism",
-    "neumorphic-soft": "neumorphism",
-    "swiss-poster": "outline",
-    "futuristic-hud": "outline",
-    "developer-terminal": "outline",
-    "minimal-swiss": "flat",
-    "white-gallery": "flat",
-    "corporate-split": "flat",
+    "swiss-editorial": "outline",
+    "monochrome-grid": "outline",
+    "dark-developer": "flat",
+    "tech-sidebar": "flat",
+    "charcoal-silver": "flat",
   };
   return {
     ...(currentSettings || {}),
@@ -236,12 +247,12 @@ export function themeToDbPayload(theme: DesignThemeSpec, currentSettings: any) {
     secondaryColor: theme.colors.secondary,
     accentColor: theme.colors.accent,
     backgroundColor: theme.colors.background,
-    surfaceColor: theme.colors.surface.startsWith("#") ? theme.colors.surface : "#0f172a",
+    surfaceColor: theme.colors.surface,
     fontFamily: theme.headingFont,
     borderRadius: theme.radius,
-    cardStyle: cardStyleMap[theme.archetype] || "glassmorphism",
-    buttonStyle: theme.archetype === "swiss-poster" || theme.archetype === "futuristic-hud" ? "outline" : "gradient",
-    backgroundAnimation: theme.mode === "dark" ? (theme.archetype === "futuristic-hud" || theme.archetype === "developer-terminal" ? "grid" : "mesh") : "none",
+    cardStyle: cardStyleMap[theme.archetype] || "flat",
+    buttonStyle: theme.archetype === "swiss-editorial" ? "outline" : "filled",
+    backgroundAnimation: theme.mode === "dark" ? "none" : "none",
     activeMasterTheme: theme.id,
   };
 }

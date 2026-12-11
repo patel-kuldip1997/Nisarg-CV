@@ -14,6 +14,14 @@ export default function AdminLogin() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!username.trim()) {
+      toast.warning("Please enter your Admin Username.");
+      return;
+    }
+    if (!password) {
+      toast.warning("Please enter your Password.");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -24,11 +32,12 @@ export default function AdminLogin() {
       });
 
       if (res.ok) {
-        toast.success("Welcome back!");
+        toast.success(`Welcome back, ${username.trim()}!`);
         router.push("/admin");
         router.refresh();
       } else {
-        toast.error("Invalid credentials");
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Invalid username or password.");
       }
     } catch (err) {
       toast.error("An error occurred");
@@ -51,7 +60,7 @@ export default function AdminLogin() {
           <p className="text-text-muted">Enter your credentials to manage the portfolio</p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-6">
+        <form onSubmit={handleLogin} noValidate className="space-y-6">
           <div className="space-y-2">
             <label className="text-sm font-medium text-text-muted">Username</label>
             <div className="relative">

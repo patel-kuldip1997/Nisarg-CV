@@ -56,7 +56,18 @@ export default function RootLayout({
           <PublicNavbar />
           {children}
           <Footer />
-          <ToastContainer position="bottom-right" theme="dark" />
+          <ToastContainer
+            position="top-right"
+            autoClose={3500}
+            hideProgressBar={false}
+            newestOnTop
+            closeOnClick
+            pauseOnFocusLoss
+            draggable
+            pauseOnHover
+            theme="dark"
+            limit={4}
+          />
         </ThemeProvider>
       </body>
     </html>

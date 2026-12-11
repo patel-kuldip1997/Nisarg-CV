@@ -29,21 +29,60 @@ export default function AdminExperience() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = isEditing ? `/api/experience/${currentId}` : "/api/experience";
-    const method = isEditing ? "PUT" : "POST";
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(formData) });
-    if (res.ok) {
-      toast.success(`Experience ${isEditing ? "updated" : "added"}`);
-      fetchExperience();
-      resetForm();
-    } else toast.error("Error saving");
+    if (!formData.company.trim()) {
+      toast.warning("Please enter the Company name.");
+      return;
+    }
+    if (!formData.position.trim()) {
+      toast.warning("Please enter your Job Position / Role.");
+      return;
+    }
+    if (!formData.startDate.trim() || !formData.endDate.trim()) {
+      toast.warning("Both Start Date and End Date are required.");
+      return;
+    }
+    try {
+      const url = isEditing ? `/api/experience/${currentId}` : "/api/experience";
+      const method = isEditing ? "PUT" : "POST";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formData,
+          company: formData.company.trim(),
+          position: formData.position.trim(),
+          startDate: formData.startDate.trim(),
+          endDate: formData.endDate.trim(),
+        }),
+      });
+      if (res.ok) {
+        toast.success(`Experience at "${formData.company.trim()}" ${isEditing ? "updated" : "added"} successfully!`);
+        fetchExperience();
+        resetForm();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to save experience.");
+      }
+    } catch {
+      toast.error("Network error while saving experience.");
+    }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Are you sure?")) return;
-    await fetch(`/api/experience/${id}`, { method: "DELETE" });
-    if (currentId === id) resetForm();
-    fetchExperience();
+  const handleDelete = async (item: any) => {
+    if (!confirm(`Delete experience "${item.position} at ${item.company}"?`)) return;
+    try {
+      const res = await fetch(`/api/experience/${item.id}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.success(`Experience "${item.position}" deleted successfully!`);
+        if (currentId === item.id) resetForm();
+        fetchExperience();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to delete experience.");
+      }
+    } catch {
+      toast.error("Network error while deleting experience.");
+    }
   };
 
   const handleMove = async (index: number, direction: "up" | "down") => {
@@ -109,7 +148,7 @@ export default function AdminExperience() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditing ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
           <h2 className="text-xl font-bold mb-4">{isEditing ? "Edit Experience" : "Add Experience"}</h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <input type="text" placeholder="Company" className="w-full bg-surface border border-border rounded p-3 text-white" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} required />
             <input type="text" placeholder="Position" className="w-full bg-surface border border-border rounded p-3 text-white" value={formData.position} onChange={e => setFormData({...formData, position: e.target.value})} required />
             <div className="flex gap-4">
@@ -152,7 +191,7 @@ export default function AdminExperience() {
                   <ArrowDown size={18}/>
                 </button>
                 <button type="button" onClick={() => handleEdit(item)} title="Edit Experience" className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={18}/></button>
-                <button type="button" onClick={() => handleDelete(item.id)} title="Delete Experience" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={18}/></button>
+                <button type="button" onClick={() => handleDelete(item)} title="Delete Experience" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={18}/></button>
               </div>
             </div>
           ))}

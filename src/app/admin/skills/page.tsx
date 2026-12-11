@@ -93,21 +93,30 @@ export default function AdminSkills() {
   // --- Skills CRUD ---
   const handleSkillSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = skillForm.name.trim();
+    if (!cleanName) {
+      toast.warning("Please enter a Skill Name before saving.");
+      return;
+    }
     if (categories.length === 0) {
-      toast.error("Please add at least one category in the Categories tab first.");
+      toast.warning("No categories found. Please create a Category first.");
       return;
     }
 
     const parsedCategoryId = Number(skillForm.categoryId) || categories[0].id;
     const validCategoryId = categories.some(c => c.id === parsedCategoryId) ? parsedCategoryId : categories[0].id;
-    const parsedLevel = Number.isFinite(Number(skillForm.level)) ? Number(skillForm.level) : 80;
+    const parsedLevel = Number(skillForm.level);
+    if (!Number.isFinite(parsedLevel) || parsedLevel < 0 || parsedLevel > 100) {
+      toast.warning("Proficiency level must be between 0 and 100.");
+      return;
+    }
 
     setSavingSkill(true);
     try {
       const url = isEditingSkill && currentSkillId ? `/api/skills/${currentSkillId}` : "/api/skills";
       const method = isEditingSkill && currentSkillId ? "PUT" : "POST";
       const payload = {
-        name: skillForm.name.trim(),
+        name: cleanName,
         level: parsedLevel,
         categoryId: validCategoryId,
         technologies: skillForm.technologies,
@@ -119,25 +128,35 @@ export default function AdminSkills() {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        toast.success(`Skill ${isEditingSkill ? "updated" : "added"}`);
+        toast.success(`Skill "${cleanName}" ${isEditingSkill ? "updated" : "added"} successfully!`);
         await fetchSkills();
         resetSkillForm();
       } else {
         const err = await res.json().catch(() => ({}));
-        toast.error(err.error || "Error saving skill");
+        toast.error(err.error || `Failed to ${isEditingSkill ? "update" : "add"} skill.`);
       }
     } catch {
-      toast.error("Network error saving skill");
+      toast.error("Network error while saving skill.");
     } finally {
       setSavingSkill(false);
     }
   };
 
-  const handleSkillDelete = async (id: number) => {
-    if (!confirm("Are you sure?")) return;
-    await fetch(`/api/skills/${id}`, { method: "DELETE" });
-    if (currentSkillId === id) resetSkillForm();
-    fetchSkills();
+  const handleSkillDelete = async (item: any) => {
+    if (!confirm(`Delete skill "${item.name}"?`)) return;
+    try {
+      const res = await fetch(`/api/skills/${item.id}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.success(`Skill "${item.name}" deleted successfully!`);
+        if (currentSkillId === item.id) resetSkillForm();
+        fetchSkills();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to delete skill.");
+      }
+    } catch {
+      toast.error("Network error while deleting skill.");
+    }
   };
 
   const handleSkillEdit = (item: any) => {
@@ -176,31 +195,50 @@ export default function AdminSkills() {
   // --- Categories CRUD ---
   const handleCatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanCat = catForm.name.trim();
+    if (!cleanCat) {
+      toast.warning("Please enter a Category Name before saving.");
+      return;
+    }
     const url = isEditingCat && currentCatId ? `/api/skill-categories/${currentCatId}` : "/api/skill-categories";
     const method = isEditingCat && currentCatId ? "PUT" : "POST";
-    const payload = { name: catForm.name.trim(), order: parseInt(String(catForm.order), 10) || 0 };
-    const res = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      toast.success(`Category ${isEditingCat ? "updated" : "added"}`);
-      await fetchCategories();
-      await fetchSkills();
-      resetCatForm();
-    } else {
-      const err = await res.json().catch(() => ({}));
-      toast.error(err.error || "Error saving category");
+    const payload = { name: cleanCat, order: parseInt(String(catForm.order), 10) || 0 };
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        toast.success(`Category "${cleanCat}" ${isEditingCat ? "updated" : "added"} successfully!`);
+        await fetchCategories();
+        await fetchSkills();
+        resetCatForm();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to save category.");
+      }
+    } catch {
+      toast.error("Network error while saving category.");
     }
   };
 
-  const handleCatDelete = async (id: number) => {
-    if (!confirm("Are you sure? This might break skills associated with this category!")) return;
-    await fetch(`/api/skill-categories/${id}`, { method: "DELETE" });
-    if (currentCatId === id) resetCatForm();
-    await fetchCategories();
-    await fetchSkills();
+  const handleCatDelete = async (cat: any) => {
+    if (!confirm(`Delete category "${cat.name}"? Skills inside it may also be removed.`)) return;
+    try {
+      const res = await fetch(`/api/skill-categories/${cat.id}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.success(`Category "${cat.name}" deleted successfully!`);
+        if (currentCatId === cat.id) resetCatForm();
+        await fetchCategories();
+        await fetchSkills();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to delete category.");
+      }
+    } catch {
+      toast.error("Network error while deleting category.");
+    }
   };
 
   const handleCatEdit = (item: any) => {
@@ -249,7 +287,7 @@ export default function AdminSkills() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditingSkill ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
             <h2 className="text-xl font-bold mb-4">{isEditingSkill ? "Edit Skill" : "Add Skill"}</h2>
-            <form onSubmit={handleSkillSubmit} className="space-y-4">
+            <form onSubmit={handleSkillSubmit} noValidate className="space-y-4">
               <div className="space-y-1">
                 <label className="text-sm text-text-muted">Custom SVG/Icon</label>
                 <div className="flex items-center gap-3">
@@ -333,7 +371,7 @@ export default function AdminSkills() {
                   </div>
                   <div className="flex gap-2 ml-4 shrink-0">
                     <button type="button" onClick={() => handleSkillEdit(item)} title="Edit Skill" className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={16}/></button>
-                    <button type="button" onClick={() => handleSkillDelete(item.id)} title="Delete Skill" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
+                    <button type="button" onClick={() => handleSkillDelete(item)} title="Delete Skill" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
                   </div>
                 </div>
               ))}
@@ -346,7 +384,7 @@ export default function AdminSkills() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditingCat ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
             <h2 className="text-xl font-bold mb-4">{isEditingCat ? "Edit Category" : "Add Category"}</h2>
-            <form onSubmit={handleCatSubmit} className="space-y-4">
+            <form onSubmit={handleCatSubmit} noValidate className="space-y-4">
               <input type="text" placeholder="Category Name (e.g., Frontend)" className="w-full bg-surface border border-border rounded p-3 text-white" value={catForm.name} onChange={e => setCatForm({...catForm, name: e.target.value})} required />
 
               <div className="space-y-1">
@@ -375,7 +413,7 @@ export default function AdminSkills() {
                     <div className="col-span-3 text-center text-text-muted">{cat.order}</div>
                     <div className="col-span-3 flex justify-end gap-2">
                       <button type="button" onClick={() => handleCatEdit(cat)} title="Edit Category" className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={16}/></button>
-                      <button type="button" onClick={() => handleCatDelete(cat.id)} title="Delete Category" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
+                      <button type="button" onClick={() => handleCatDelete(cat)} title="Delete Category" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
                     </div>
                   </div>
                 ))}

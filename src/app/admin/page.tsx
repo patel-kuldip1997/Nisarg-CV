@@ -49,8 +49,9 @@ export default function AdminDashboard() {
 
       <div className="glass-card p-8 border border-border">
         <h2 className="text-xl font-bold mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <a href="/admin/projects" className="btn-outline text-center">Manage Projects</a>
+          <a href="/admin/education" className="btn-outline text-center">Manage Education</a>
           <a href="/admin/profile" className="btn-outline text-center">Update Profile</a>
           <a href="/admin/messages" className="btn-outline text-center">View Messages</a>
         </div>

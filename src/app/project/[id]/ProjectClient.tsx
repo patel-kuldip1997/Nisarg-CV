@@ -134,7 +134,7 @@ export default function ProjectClient({ project }: { project: any }) {
             {project.imageUrl && (
               <motion.div initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="sticky top-32">
                 <div className="glass-card border border-[var(--border)] p-2 bg-[var(--surface-elevated)] shadow-2xl rounded-2xl overflow-hidden">
-                  <img src={project.imageUrl} alt={project.title} className="w-full h-auto dynamic-img object-cover rounded-xl" />
+                  <img src={project.imageUrl} alt={project.title} className="w-full max-h-[420px] dynamic-img object-cover rounded-xl" />
                 </div>
                 
                 {project.challenges && (

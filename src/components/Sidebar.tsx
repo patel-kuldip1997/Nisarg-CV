@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, User, Briefcase, FileText, Settings, Mail, Power, Menu, X, Star, Palette, FolderKanban, LayoutTemplate, ChevronLeft, ChevronRight } from "lucide-react";
+import { LayoutDashboard, User, Briefcase, FileText, Mail, Power, Menu, X, Palette, FolderKanban, LayoutTemplate, ChevronLeft, ChevronRight, GraduationCap } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { useState, useEffect } from "react";
@@ -50,10 +50,9 @@ export default function Sidebar({ isCollapsed = false, setIsCollapsed = () => {}
     { label: "Page Builder", href: "/admin/builder", icon: LayoutTemplate },
     { label: "Profile", href: "/admin/profile", icon: User },
     { label: "Experience", href: "/admin/experience", icon: Briefcase },
+    { label: "Education", href: "/admin/education", icon: GraduationCap },
     { label: "Skills", href: "/admin/skills", icon: FileText },
     { label: "Projects", href: "/admin/projects", icon: FolderKanban },
-    { label: "Services", href: "/admin/services", icon: Settings },
-    { label: "Testimonials", href: "/admin/testimonials", icon: Star },
     { label: "Theme", href: "/admin/theme", icon: Palette },
     { label: "Messages", href: "/admin/messages", icon: Mail },
   ];

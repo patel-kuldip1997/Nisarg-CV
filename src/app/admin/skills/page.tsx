@@ -1,18 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
-import { Trash, Edit2, Plus, FolderTree } from "lucide-react";
+import { Trash, Edit2, FolderTree, X } from "lucide-react";
+import { optimizeImageFile } from "@/lib/imageOptimizer";
 
 export default function AdminSkills() {
   const [activeTab, setActiveTab] = useState<'skills' | 'categories'>('skills');
+  const formRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // --- Skills State ---
   const [skills, setSkills] = useState<any[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
+  const [savingSkill, setSavingSkill] = useState(false);
   const [isEditingSkill, setIsEditingSkill] = useState(false);
   const [currentSkillId, setCurrentSkillId] = useState<number | null>(null);
-  const [skillForm, setSkillForm] = useState({ name: "", level: 80, categoryId: 1, technologies: "", icon: "" });
+  const [skillForm, setSkillForm] = useState({ name: "", level: 80, categoryId: 0, technologies: "", icon: "" });
   const [uploadingIcon, setUploadingIcon] = useState(false);
 
   // --- Categories State ---
@@ -22,47 +26,64 @@ export default function AdminSkills() {
   const [currentCatId, setCurrentCatId] = useState<number | null>(null);
   const [catForm, setCatForm] = useState({ name: "", order: 0 });
 
-  useEffect(() => { 
+  useEffect(() => {
     fetchCategories();
-    fetchSkills(); 
+    fetchSkills();
   }, []);
 
   const fetchSkills = async () => {
-    const res = await fetch("/api/skills");
-    const json = await res.json();
-    setSkills(json);
-    setLoadingSkills(false);
+    try {
+      const res = await fetch("/api/skills");
+      const json = await res.json();
+      if (Array.isArray(json)) setSkills(json);
+    } catch {
+      toast.error("Failed to fetch skills");
+    } finally {
+      setLoadingSkills(false);
+    }
   };
 
   const fetchCategories = async () => {
-    const res = await fetch("/api/skill-categories");
-    const json = await res.json();
-    setCategories(json);
-    if (json.length > 0 && skillForm.categoryId === 1) {
-      setSkillForm(prev => ({ ...prev, categoryId: json[0].id }));
+    try {
+      const res = await fetch("/api/skill-categories");
+      const json = await res.json();
+      if (Array.isArray(json)) {
+        setCategories(json);
+        if (json.length > 0) {
+          setSkillForm(prev => (
+            prev.categoryId && json.some((c: any) => c.id === prev.categoryId)
+              ? prev
+              : { ...prev, categoryId: json[0].id }
+          ));
+        }
+      }
+    } catch {
+      toast.error("Failed to fetch categories");
+    } finally {
+      setLoadingCategories(false);
     }
-    setLoadingCategories(false);
   };
 
   // --- Icon Upload ---
   const handleIconUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     setUploadingIcon(true);
-    const data = new FormData();
-    data.append("file", file);
-    
     try {
+      const optimized = await optimizeImageFile(file, { maxDimension: 256, quality: 0.9 });
+      const data = new FormData();
+      data.append("file", optimized);
+
       const res = await fetch("/api/upload", { method: "POST", body: data });
       if (res.ok) {
         const json = await res.json();
-        setSkillForm({ ...skillForm, icon: json.url });
+        setSkillForm(prev => ({ ...prev, icon: json.url }));
         toast.success("Icon uploaded successfully");
       } else {
         toast.error("Failed to upload icon");
       }
-    } catch (err) {
+    } catch {
       toast.error("Upload error");
     } finally {
       setUploadingIcon(false);
@@ -72,62 +93,128 @@ export default function AdminSkills() {
   // --- Skills CRUD ---
   const handleSkillSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = isEditingSkill ? `/api/skills/${currentSkillId}` : "/api/skills";
-    const method = isEditingSkill ? "PUT" : "POST";
-    const payload = { ...skillForm, level: parseInt(skillForm.level as any), categoryId: parseInt(skillForm.categoryId as any) };
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    if (res.ok) {
-      toast.success(`Skill ${isEditingSkill ? "updated" : "added"}`);
-      fetchSkills();
-      resetSkillForm();
-    } else toast.error("Error saving skill");
+    if (categories.length === 0) {
+      toast.error("Please add at least one category in the Categories tab first.");
+      return;
+    }
+
+    const parsedCategoryId = Number(skillForm.categoryId) || categories[0].id;
+    const validCategoryId = categories.some(c => c.id === parsedCategoryId) ? parsedCategoryId : categories[0].id;
+    const parsedLevel = Number.isFinite(Number(skillForm.level)) ? Number(skillForm.level) : 80;
+
+    setSavingSkill(true);
+    try {
+      const url = isEditingSkill && currentSkillId ? `/api/skills/${currentSkillId}` : "/api/skills";
+      const method = isEditingSkill && currentSkillId ? "PUT" : "POST";
+      const payload = {
+        name: skillForm.name.trim(),
+        level: parsedLevel,
+        categoryId: validCategoryId,
+        technologies: skillForm.technologies,
+        icon: skillForm.icon,
+      };
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        toast.success(`Skill ${isEditingSkill ? "updated" : "added"}`);
+        await fetchSkills();
+        resetSkillForm();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Error saving skill");
+      }
+    } catch {
+      toast.error("Network error saving skill");
+    } finally {
+      setSavingSkill(false);
+    }
   };
 
   const handleSkillDelete = async (id: number) => {
     if (!confirm("Are you sure?")) return;
     await fetch(`/api/skills/${id}`, { method: "DELETE" });
+    if (currentSkillId === id) resetSkillForm();
     fetchSkills();
   };
 
   const handleSkillEdit = (item: any) => {
+    const fallbackCatId = categories.length > 0 ? categories[0].id : 0;
+    const matchedCatId = categories.some(c => c.id === item.categoryId) ? item.categoryId : fallbackCatId;
+
+    setActiveTab('skills');
     setIsEditingSkill(true);
     setCurrentSkillId(item.id);
-    setSkillForm({ name: item.name, level: item.level, categoryId: item.categoryId, technologies: item.technologies || "", icon: item.icon || "" });
+    setSkillForm({
+      name: item.name || "",
+      level: typeof item.level === "number" ? item.level : 80,
+      categoryId: matchedCatId,
+      technologies: item.technologies || "",
+      icon: item.icon || "",
+    });
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
   };
 
   const resetSkillForm = () => {
-    setIsEditingSkill(false); setCurrentSkillId(null);
-    setSkillForm({ name: "", level: 80, categoryId: categories.length > 0 ? categories[0].id : 1, technologies: "", icon: "" });
+    setIsEditingSkill(false);
+    setCurrentSkillId(null);
+    setSkillForm({
+      name: "",
+      level: 80,
+      categoryId: categories.length > 0 ? categories[0].id : 0,
+      technologies: "",
+      icon: "",
+    });
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   // --- Categories CRUD ---
   const handleCatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const url = isEditingCat ? `/api/skill-categories/${currentCatId}` : "/api/skill-categories";
-    const method = isEditingCat ? "PUT" : "POST";
-    const payload = { ...catForm, order: parseInt(catForm.order as any) };
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const url = isEditingCat && currentCatId ? `/api/skill-categories/${currentCatId}` : "/api/skill-categories";
+    const method = isEditingCat && currentCatId ? "PUT" : "POST";
+    const payload = { name: catForm.name.trim(), order: parseInt(String(catForm.order), 10) || 0 };
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
     if (res.ok) {
       toast.success(`Category ${isEditingCat ? "updated" : "added"}`);
-      fetchCategories();
+      await fetchCategories();
+      await fetchSkills();
       resetCatForm();
-    } else toast.error("Error saving category");
+    } else {
+      const err = await res.json().catch(() => ({}));
+      toast.error(err.error || "Error saving category");
+    }
   };
 
   const handleCatDelete = async (id: number) => {
     if (!confirm("Are you sure? This might break skills associated with this category!")) return;
     await fetch(`/api/skill-categories/${id}`, { method: "DELETE" });
-    fetchCategories();
+    if (currentCatId === id) resetCatForm();
+    await fetchCategories();
+    await fetchSkills();
   };
 
   const handleCatEdit = (item: any) => {
     setIsEditingCat(true);
     setCurrentCatId(item.id);
-    setCatForm({ name: item.name, order: item.order });
+    setCatForm({ name: item.name, order: item.order ?? 0 });
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
   };
 
   const resetCatForm = () => {
-    setIsEditingCat(false); setCurrentCatId(null);
+    setIsEditingCat(false);
+    setCurrentCatId(null);
     setCatForm({ name: "", order: 0 });
   };
 
@@ -135,20 +222,22 @@ export default function AdminSkills() {
 
   return (
     <div className="animate-fade-in pb-20">
-      <div className="flex justify-between items-end mb-8 border-b border-white/10 pb-4">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4 mb-8 border-b border-white/10 pb-4">
         <div>
           <h1 className="text-3xl font-bold text-white">Manage Skills</h1>
           <p className="text-text-muted mt-1">Add and organize your technical expertise.</p>
         </div>
-        <div className="flex bg-surface-elevated rounded-lg p-1 border border-border">
-          <button 
-            onClick={() => setActiveTab('skills')} 
+        <div className="flex bg-surface-elevated rounded-lg p-1 border border-border w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveTab('skills')}
             className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${activeTab === 'skills' ? 'bg-primary text-white shadow-md' : 'text-text-muted hover:text-white'}`}
           >
             Skills
           </button>
-          <button 
-            onClick={() => setActiveTab('categories')} 
+          <button
+            type="button"
+            onClick={() => setActiveTab('categories')}
             className={`px-4 py-2 rounded-md text-sm font-semibold transition-all flex items-center gap-2 ${activeTab === 'categories' ? 'bg-primary text-white shadow-md' : 'text-text-muted hover:text-white'}`}
           >
             <FolderTree size={16}/> Categories
@@ -158,74 +247,93 @@ export default function AdminSkills() {
 
       {activeTab === 'skills' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-1 glass-card p-6 h-fit border border-border">
+          <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditingSkill ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
             <h2 className="text-xl font-bold mb-4">{isEditingSkill ? "Edit Skill" : "Add Skill"}</h2>
             <form onSubmit={handleSkillSubmit} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-sm text-text-muted">Custom SVG/Icon</label>
                 <div className="flex items-center gap-3">
                   {skillForm.icon && (
-                    <div className="w-10 h-10 bg-surface rounded flex items-center justify-center border border-border p-1">
+                    <div className="relative w-10 h-10 bg-surface rounded flex items-center justify-center border border-border p-1 shrink-0">
                       <img src={skillForm.icon} alt="Icon" className="w-full h-full object-contain" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSkillForm(prev => ({ ...prev, icon: "" }));
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        title="Remove Icon"
+                        className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-error text-white flex items-center justify-center shadow hover:scale-110 transition-transform"
+                      >
+                        <X size={12} />
+                      </button>
                     </div>
                   )}
-                  <input 
-                    type="file" 
-                    accept=".svg,.png,.jpg,.jpeg" 
-                    onChange={handleIconUpload} 
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,.svg"
+                    onChange={handleIconUpload}
                     disabled={uploadingIcon}
                     className="w-full bg-surface border border-border rounded p-2 text-sm text-text-muted file:mr-4 file:py-1 file:px-3 file:rounded file:border-0 file:bg-primary file:text-white hover:file:bg-primary/90"
                   />
                 </div>
               </div>
               <input type="text" placeholder="Skill Name" className="w-full bg-surface border border-border rounded p-3 text-white" value={skillForm.name} onChange={e => setSkillForm({...skillForm, name: e.target.value})} required />
-              
+
               <div className="space-y-1">
-                <select 
-                  className="w-full bg-surface border border-border rounded p-3 text-white focus:outline-none focus:border-primary transition-colors appearance-none" 
-                  value={skillForm.categoryId} 
-                  onChange={e => setSkillForm({...skillForm, categoryId: parseInt(e.target.value)})} 
+                <select
+                  className="w-full bg-surface border border-border rounded p-3 text-white focus:outline-none focus:border-primary transition-colors"
+                  value={skillForm.categoryId}
+                  onChange={e => setSkillForm({...skillForm, categoryId: parseInt(e.target.value, 10)})}
                   required
                 >
                   {categories.map(cat => (
                     <option key={cat.id} value={cat.id}>{cat.name}</option>
                   ))}
-                  {categories.length === 0 && <option value={1}>Please add a category first</option>}
+                  {categories.length === 0 && <option value={0}>Please add a category first</option>}
                 </select>
               </div>
-              
+
               <div className="space-y-1">
                 <label className="text-sm text-text-muted">Proficiency: {skillForm.level}%</label>
-                <input type="range" min="0" max="100" className="w-full" value={skillForm.level} onChange={e => setSkillForm({...skillForm, level: parseInt(e.target.value)})} />
+                <input type="range" min="0" max="100" className="w-full" value={skillForm.level} onChange={e => setSkillForm({...skillForm, level: parseInt(e.target.value, 10)})} />
               </div>
-              
+
               <div className="flex gap-4">
-                <button type="submit" className="btn-primary w-full">{isEditingSkill ? "Update" : "Add"}</button>
-                {isEditingSkill && <button type="button" onClick={resetSkillForm} className="btn-outline w-full">Cancel</button>}
+                <button type="submit" disabled={savingSkill || uploadingIcon} className="btn-primary w-full">
+                  {savingSkill ? "Saving..." : isEditingSkill ? "Update" : "Add"}
+                </button>
+                {isEditingSkill && (
+                  <button type="button" onClick={resetSkillForm} className="btn-outline w-full">Cancel</button>
+                )}
               </div>
             </form>
           </div>
           <div className="lg:col-span-2 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {skills.map(item => (
-                <div key={item.id} className="glass-card p-6 flex justify-between items-center border border-border group hover:border-primary/50 transition-colors">
-                  <div>
+                <div
+                  key={item.id}
+                  className={`glass-card p-6 flex justify-between items-center border transition-colors group hover:border-primary/50 ${currentSkillId === item.id ? 'border-primary bg-primary/5' : 'border-border'}`}
+                >
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       {item.icon ? (
-                        <div className="w-6 h-6 p-0.5 bg-white/5 rounded border border-white/10 flex items-center justify-center">
+                        <div className="w-6 h-6 p-0.5 bg-white/5 rounded border border-white/10 flex items-center justify-center shrink-0">
                           <img src={item.icon} alt={item.name} className="w-full h-full object-contain" />
                         </div>
                       ) : null}
-                      <h3 className="text-lg font-bold text-white">{item.name}</h3>
+                      <h3 className="text-lg font-bold text-white truncate">{item.name}</h3>
                     </div>
-                    <p className="text-xs text-text-muted mt-1">{item.category?.name || 'Unknown Category'}</p>
+                    <p className="text-xs text-text-muted mt-1">{item.category?.name || 'Unknown Category'} • {item.level}%</p>
                     <div className="w-full bg-surface rounded-full h-1.5 mt-3 overflow-hidden">
                       <div className="bg-primary h-1.5 rounded-full" style={{ width: `${item.level}%` }}></div>
                     </div>
                   </div>
-                  <div className="flex gap-2 ml-4">
-                    <button onClick={() => handleSkillEdit(item)} className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={16}/></button>
-                    <button onClick={() => handleSkillDelete(item.id)} className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
+                  <div className="flex gap-2 ml-4 shrink-0">
+                    <button type="button" onClick={() => handleSkillEdit(item)} title="Edit Skill" className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={16}/></button>
+                    <button type="button" onClick={() => handleSkillDelete(item.id)} title="Delete Skill" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
                   </div>
                 </div>
               ))}
@@ -236,17 +344,17 @@ export default function AdminSkills() {
 
       {activeTab === 'categories' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-1 glass-card p-6 h-fit border border-border">
+          <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditingCat ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
             <h2 className="text-xl font-bold mb-4">{isEditingCat ? "Edit Category" : "Add Category"}</h2>
             <form onSubmit={handleCatSubmit} className="space-y-4">
               <input type="text" placeholder="Category Name (e.g., Frontend)" className="w-full bg-surface border border-border rounded p-3 text-white" value={catForm.name} onChange={e => setCatForm({...catForm, name: e.target.value})} required />
-              
+
               <div className="space-y-1">
                 <label className="text-sm text-text-muted">Display Order: {catForm.order}</label>
-                <input type="number" placeholder="Order (0 = First)" className="w-full bg-surface border border-border rounded p-3 text-white" value={catForm.order} onChange={e => setCatForm({...catForm, order: parseInt(e.target.value) || 0})} required />
+                <input type="number" placeholder="Order (0 = First)" className="w-full bg-surface border border-border rounded p-3 text-white" value={catForm.order} onChange={e => setCatForm({...catForm, order: parseInt(e.target.value, 10) || 0})} required />
                 <p className="text-xs text-text-muted">Lower numbers appear first.</p>
               </div>
-              
+
               <div className="flex gap-4">
                 <button type="submit" className="btn-primary w-full">{isEditingCat ? "Update" : "Add"}</button>
                 {isEditingCat && <button type="button" onClick={resetCatForm} className="btn-outline w-full">Cancel</button>}
@@ -266,8 +374,8 @@ export default function AdminSkills() {
                     <div className="col-span-6 font-semibold text-white">{cat.name}</div>
                     <div className="col-span-3 text-center text-text-muted">{cat.order}</div>
                     <div className="col-span-3 flex justify-end gap-2">
-                      <button onClick={() => handleCatEdit(cat)} className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={16}/></button>
-                      <button onClick={() => handleCatDelete(cat.id)} className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
+                      <button type="button" onClick={() => handleCatEdit(cat)} title="Edit Category" className="p-2 text-primary hover:bg-primary/10 rounded"><Edit2 size={16}/></button>
+                      <button type="button" onClick={() => handleCatDelete(cat.id)} title="Delete Category" className="p-2 text-error hover:bg-error/10 rounded"><Trash size={16}/></button>
                     </div>
                   </div>
                 ))}

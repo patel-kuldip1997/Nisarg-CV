@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { Trash, Edit2 } from "lucide-react";
+import { optimizeImageFile } from "@/lib/imageOptimizer";
 
 export default function AdminProjects() {
   const [data, setData] = useState<any[]>([]);
@@ -11,6 +12,7 @@ export default function AdminProjects() {
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [formData, setFormData] = useState({ title: "", shortDesc: "", category: "Web", technologies: "", githubUrl: "", liveUrl: "", imageUrl: "" });
   const [uploading, setUploading] = useState(false);
+  const formRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { fetchProjects(); }, []);
 
@@ -43,19 +45,21 @@ export default function AdminProjects() {
     if (!e.target.files?.[0]) return;
     setUploading(true);
     const file = e.target.files[0];
-    const data = new FormData();
-    data.append("file", file);
 
     try {
+      const optimized = await optimizeImageFile(file, { maxDimension: 1400, quality: 0.85 });
+      const data = new FormData();
+      data.append("file", optimized);
+
       const res = await fetch("/api/upload", { method: "POST", body: data });
       const json = await res.json();
       if (json.success) {
-        setFormData({ ...formData, imageUrl: json.url });
-        toast.success("Image uploaded successfully!");
+        setFormData((prev) => ({ ...prev, imageUrl: json.url }));
+        toast.success("Optimized image uploaded successfully!");
       } else {
         toast.error("Failed to upload image.");
       }
-    } catch (err) {
+    } catch {
       toast.error("Upload error.");
     } finally {
       setUploading(false);
@@ -66,6 +70,9 @@ export default function AdminProjects() {
     setIsEditing(true);
     setCurrentId(item.id);
     setFormData({ title: item.title, shortDesc: item.shortDesc, category: item.category, technologies: item.technologies, githubUrl: item.githubUrl || "", liveUrl: item.liveUrl || "", imageUrl: item.imageUrl || "" });
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
   };
 
   const resetForm = () => {
@@ -79,7 +86,7 @@ export default function AdminProjects() {
     <div className="animate-fade-in pb-20">
       <h1 className="text-3xl font-bold text-white mb-8">Manage Projects</h1>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-1 glass-card p-6 h-fit border border-border">
+        <div ref={formRef} className={`lg:col-span-1 glass-card p-6 h-fit border transition-colors ${isEditing ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}>
           <h2 className="text-xl font-bold mb-4">{isEditing ? "Edit Project" : "Add Project"}</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <input type="text" placeholder="Title" className="w-full bg-surface border border-border rounded p-3 text-white" value={formData.title} onChange={e => setFormData({...formData, title: e.target.value})} required />

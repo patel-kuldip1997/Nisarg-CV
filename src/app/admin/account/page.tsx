@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { User, Mail, Lock, Upload, KeyRound, ShieldAlert } from "lucide-react";
 import { toast } from "react-toastify";
+import { optimizeImageFile } from "@/lib/imageOptimizer";
 
 export default function AccountSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -41,8 +42,9 @@ export default function AccountSettingsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const optimized = await optimizeImageFile(file, { maxDimension: 600, quality: 0.85 });
     const imgData = new FormData();
-    imgData.append('file', file);
+    imgData.append('file', optimized);
     try {
       const res = await fetch('/api/upload', { method: 'POST', body: imgData });
       const data = await res.json();

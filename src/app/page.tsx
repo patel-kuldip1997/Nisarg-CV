@@ -6,6 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import { toast } from "react-toastify";
 import { useTheme } from "@/components/ThemeProvider";
 import Typewriter from "@/components/Typewriter";
+import { parseProfileMeta } from "@/lib/profileMeta";
 
 export default function Home() {
   const theme = useTheme();
@@ -69,7 +70,15 @@ export default function Home() {
 
   if (!profile) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
 
-  
+  const { badges: heroBadges, stats: heroStats, photoConfig } = parseProfileMeta(profile);
+  const visibleStats = heroStats.filter((s) => s.visible && (s.label || s.value));
+  const photoSizeClasses =
+    photoConfig.size === "small"
+      ? "w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52"
+      : photoConfig.size === "large"
+        ? "w-48 h-48 sm:w-64 sm:h-64 lg:w-72 lg:h-72"
+        : "w-40 h-40 sm:w-52 sm:h-52 lg:w-60 lg:h-60";
+  const photoPositionClass = photoConfig.position === "center" ? "object-center" : "object-top";
 
   const sectionOrder = themeSettings?.sectionOrder 
     ? themeSettings.sectionOrder.split(',')
@@ -224,24 +233,16 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-12 pt-8 border-t border-border w-full max-w-2xl">
-                <div>
-                  <h4 className="text-3xl font-black text-white mb-1">{profile.yearsOfExp}</h4>
-                  <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Experience</p>
+              {visibleStats.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-12 pt-8 border-t border-border w-full max-w-2xl">
+                  {visibleStats.map((stat) => (
+                    <div key={stat.id}>
+                      <h4 className="text-3xl font-black text-white mb-1">{stat.value}</h4>
+                      <p className="text-xs text-text-muted font-bold uppercase tracking-wider">{stat.label}</p>
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <h4 className="text-3xl font-black text-white mb-1">{profile.technologies}</h4>
-                  <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Technologies</p>
-                </div>
-                <div>
-                  <h4 className="text-3xl font-black text-white mb-1">{profile.issuesResolved}</h4>
-                  <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Resolved</p>
-                </div>
-                <div>
-                  <h4 className="text-3xl font-black text-white mb-1">{profile.supportLevel}</h4>
-                  <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Support</p>
-                </div>
-              </div>
+              )}
             </motion.div>
 
             <motion.div 
@@ -249,11 +250,11 @@ export default function Home() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 1, delay: 0.2 }}
               style={{ y: enableParallax ? shapesY : 0 }}
-              className="relative flex justify-center items-center h-[350px] lg:h-[500px] z-10 w-full mt-10 lg:mt-0"
+              className="relative flex justify-center items-center h-[320px] sm:h-[360px] lg:h-[460px] z-10 w-full mt-10 lg:mt-0"
             >
               <div className="absolute inset-0 bg-primary/20 blur-[100px] rounded-full max-w-md mx-auto"></div>
               
-              <div className="relative w-48 h-48 sm:w-64 sm:h-64 lg:w-72 lg:h-72 rounded-full p-2 bg-gradient-to-br from-primary/30 to-secondary/30 backdrop-blur-3xl border border-white/10 shadow-2xl shrink-0">
+              <div className={`relative ${photoSizeClasses} rounded-full p-2 bg-gradient-to-br from-primary/30 to-secondary/30 backdrop-blur-3xl border border-white/10 shadow-2xl shrink-0`}>
                 <div className="w-full h-full rounded-full overflow-hidden border border-white/5 bg-surface-elevated relative flex items-center justify-center">
                   <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
                   <span className="text-8xl font-black text-text-muted/30 absolute z-0 select-none">
@@ -263,7 +264,7 @@ export default function Home() {
                     <img 
                       src={profile.profileImage} 
                       alt={profile.name} 
-                      className="w-full h-full object-cover relative z-10" 
+                      className={`w-full h-full object-cover ${photoPositionClass} relative z-10`} 
                       loading="eager"
                       onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                     />
@@ -272,9 +273,7 @@ export default function Home() {
               </div>
 
               {(() => {
-                let badges = [];
-                try { if (profile?.heroBadges) badges = JSON.parse(profile.heroBadges); } catch(e) {}
-                badges = badges.filter((b: any) => b.type !== 'hidden');
+                const badges = heroBadges.filter((b: any) => b.type !== 'hidden');
                 
                 return badges.map((badge: any, index: number) => {
                   const total = badges.length;
@@ -317,6 +316,21 @@ export default function Home() {
       </section>
 
       </div>;
+      case 'about': return profile.aboutSummary ? <div key="about">{/* ----------------- ABOUT SECTION ----------------- */}
+      <section id="about" className="py-20 relative">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="text-center mb-12">
+            <h2 className="text-sm font-bold text-primary tracking-widest uppercase mb-2">Overview</h2>
+            <h1 className="text-4xl md:text-5xl font-bold">About <span className="gradient-text">Me</span></h1>
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="glass-card p-6 sm:p-10 border border-border">
+            <p className="text-text-muted text-base sm:text-lg leading-relaxed whitespace-pre-line">
+              {profile.aboutSummary}
+            </p>
+          </motion.div>
+        </div>
+      </section>
+      </div> : null;
       case 'skills': return <div key="skills">{/* ----------------- SKILLS SECTION ----------------- */}
       <section id="skills" className="py-24 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

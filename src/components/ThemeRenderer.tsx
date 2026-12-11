@@ -239,7 +239,15 @@ export default function ThemeRenderer({
 
   // Portrait block reused cleanly with theme-specific framing
   const PortraitFrame = ({ compact = false }: { compact?: boolean }) => {
-    const dim = compact ? (isMobile ? 120 : 150) : isMobile ? 150 : 210;
+    const baseLarge =
+      photoConfig.size === "small"
+        ? 170
+        : photoConfig.size === "medium"
+          ? 215
+          : photoConfig.size === "xlarge"
+            ? 300
+            : 260;
+    const dim = compact ? (isMobile ? 120 : 150) : isMobile ? Math.min(baseLarge, 210) : baseLarge;
     const isCircle =
       theme.archetype === "glass-aurora" ||
       theme.archetype === "neumorphic-soft" ||

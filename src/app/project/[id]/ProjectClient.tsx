@@ -1,11 +1,12 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowLeft, ExternalLink, Code2, Layers, Target, Lightbulb, Zap, Rocket } from "lucide-react";
+import { ArrowLeft, ExternalLink, Code2, Layers, Target, Lightbulb, Zap, Rocket, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export default function ProjectClient({ project }: { project: any }) {
+  const [zoomed, setZoomed] = useState(false);
   // Ensure we start at top
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -133,7 +134,11 @@ export default function ProjectClient({ project }: { project: any }) {
             
             {project.imageUrl && (
               <motion.div initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="sticky top-32">
-                <div className="glass-card border border-[var(--border)] p-2 bg-[var(--surface-elevated)] shadow-2xl rounded-2xl overflow-hidden">
+                <div
+                  onClick={() => setZoomed(true)}
+                  title="Click to enlarge"
+                  className="glass-card border border-[var(--border)] p-2 bg-[var(--surface-elevated)] shadow-2xl rounded-2xl overflow-hidden cursor-zoom-in"
+                >
                   <img src={project.imageUrl} alt={project.title} className="w-full max-h-[420px] dynamic-img object-cover rounded-xl" />
                 </div>
                 
@@ -155,6 +160,28 @@ export default function ProjectClient({ project }: { project: any }) {
 
         </div>
       </div>
+
+      {zoomed && project.imageUrl && (
+        <div
+          onClick={() => setZoomed(false)}
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
+        >
+          <button
+            type="button"
+            onClick={() => setZoomed(false)}
+            aria-label="Close image preview"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
+          >
+            <X size={24} />
+          </button>
+          <img
+            src={project.imageUrl}
+            alt={project.title}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/15 cursor-default"
+          />
+        </div>
+      )}
     </div>
   );
 }

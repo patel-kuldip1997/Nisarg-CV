@@ -68,7 +68,7 @@ export default function AdminProfile() {
   }, [formData.secondaryTitle]);
 
   useEffect(() => {
-    fetch("/api/profile")
+    fetch("/api/profile", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data && !data.error) {
@@ -165,11 +165,35 @@ export default function AdminProfile() {
     syncMetaToForm(parsedBadges, nextStats, photoConfig);
   };
 
-  // --- Photo Display Settings ---
-  const updatePhotoConfig = (patch: Partial<PhotoConfig>) => {
+  // --- Photo Display Settings (auto-saves immediately to DB) ---
+  const updatePhotoConfig = async (patch: Partial<PhotoConfig>) => {
     const nextPhoto = { ...photoConfig, ...patch };
     setPhotoConfig(nextPhoto);
-    syncMetaToForm(parsedBadges, statsList, nextPhoto);
+    const serialized = serializeProfileMeta(parsedBadges, statsList, nextPhoto);
+    const updatedPayload = {
+      ...formData,
+      heroBadges: serialized,
+      yearsOfExp: statsList[0]?.value ?? formData.yearsOfExp,
+      technologies: statsList[1]?.value ?? formData.technologies,
+      issuesResolved: statsList[2]?.value ?? formData.issuesResolved,
+      supportLevel: statsList[3]?.value ?? formData.supportLevel,
+    };
+    setFormData(updatedPayload);
+
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedPayload),
+      });
+      if (res.ok) {
+        toast.success("Photo display settings saved!");
+      } else {
+        toast.error("Failed to save photo setting.");
+      }
+    } catch {
+      toast.error("Network error saving photo setting.");
+    }
   };
 
   // --- Floating Badges ---
@@ -512,8 +536,9 @@ export default function AdminProfile() {
                     className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-primary"
                   >
                     <option value="small">Compact (Small)</option>
-                    <option value="medium">Balanced (Medium - Recommended)</option>
-                    <option value="large">Prominent (Large)</option>
+                    <option value="medium">Balanced (Medium)</option>
+                    <option value="large">Prominent (Large - Recommended)</option>
+                    <option value="xlarge">Extra Large (Showcase)</option>
                   </select>
                 </div>
                 <div className="space-y-1">
@@ -531,7 +556,17 @@ export default function AdminProfile() {
 
               {formData.profileImage && (
                 <div className="mt-2 flex items-center gap-4">
-                  <div className="h-24 w-24 rounded-full overflow-hidden border-2 border-primary/50 relative shrink-0">
+                  <div
+                    className={`${
+                      photoConfig.size === "small"
+                        ? "h-16 w-16"
+                        : photoConfig.size === "medium"
+                          ? "h-24 w-24"
+                          : photoConfig.size === "xlarge"
+                            ? "h-40 w-40"
+                            : "h-32 w-32"
+                    } rounded-full overflow-hidden border-2 border-primary/50 relative shrink-0 transition-all duration-300`}
+                  >
                     <img
                       src={formData.profileImage}
                       alt="Profile preview"

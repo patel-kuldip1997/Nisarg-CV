@@ -6,7 +6,7 @@ export interface StatItem {
 }
 
 export interface PhotoConfig {
-  size: "small" | "medium" | "large";
+  size: "small" | "medium" | "large" | "xlarge";
   position: "center" | "top";
 }
 
@@ -17,7 +17,7 @@ export interface HeroBadgeItem {
 }
 
 const DEFAULT_PHOTO_CONFIG: PhotoConfig = {
-  size: "medium",
+  size: "large",
   position: "top",
 };
 
@@ -59,8 +59,9 @@ export function parseProfileMeta(profile: any): {
         visible: item.visible !== false,
       });
     } else if (item.type === "photo_config") {
+      const validSizes = ["small", "medium", "large", "xlarge"];
       photoConfig = {
-        size: item.size === "small" || item.size === "large" ? item.size : "medium",
+        size: validSizes.includes(item.size) ? item.size : "large",
         position: item.position === "center" ? "center" : "top",
       };
     } else {

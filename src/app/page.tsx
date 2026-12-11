@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, Download, Code, Link as LinkIcon, Mail, Code2, Cloud, Database, Activity, ExternalLink, GraduationCap, Send } from "lucide-react";
+import { ArrowRight, Download, Code, Link as LinkIcon, Mail, Code2, Cloud, Database, Activity, ExternalLink, GraduationCap, Send, X } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { toast } from "react-toastify";
 import { useTheme } from "@/components/ThemeProvider";
@@ -31,19 +31,20 @@ export default function Home() {
 
   const [themeSettings, setThemeSettings] = useState<any>(null);
   const [customSections, setCustomSections] = useState<any[]>([]);
+  const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
 
   useEffect(() => {
-    fetch('/api/theme').then(res => res.json()).then(data => setThemeSettings(data));
-    fetch('/api/custom-section').then(res => res.json()).then(data => setCustomSections(data));
+    fetch('/api/theme', { cache: 'no-store' }).then(res => res.json()).then(data => setThemeSettings(data));
+    fetch('/api/custom-section', { cache: 'no-store' }).then(res => res.json()).then(data => setCustomSections(data));
   }, []);
 
 
   useEffect(() => {
-    fetch('/api/profile').then(res => res.json()).then(data => setProfile(data));
-    fetch('/api/skills').then(res => res.json()).then(data => { if(Array.isArray(data)) setSkills(data); });
-    fetch('/api/experience').then(res => res.json()).then(data => { if(Array.isArray(data)) setExperience(data); });
-    fetch('/api/education').then(res => res.json()).then(data => { if(Array.isArray(data)) setEducation(data); });
-    fetch('/api/projects').then(res => res.json()).then(data => { if(Array.isArray(data)) setProjects(data); });
+    fetch('/api/profile', { cache: 'no-store' }).then(res => res.json()).then(data => setProfile(data));
+    fetch('/api/skills', { cache: 'no-store' }).then(res => res.json()).then(data => { if(Array.isArray(data)) setSkills(data); });
+    fetch('/api/experience', { cache: 'no-store' }).then(res => res.json()).then(data => { if(Array.isArray(data)) setExperience(data); });
+    fetch('/api/education', { cache: 'no-store' }).then(res => res.json()).then(data => { if(Array.isArray(data)) setEducation(data); });
+    fetch('/api/projects', { cache: 'no-store' }).then(res => res.json()).then(data => { if(Array.isArray(data)) setProjects(data); });
   }, []);
 
   const handleContactSubmit = async (e: React.FormEvent) => {
@@ -75,9 +76,17 @@ export default function Home() {
   const photoSizeClasses =
     photoConfig.size === "small"
       ? "w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52"
+      : photoConfig.size === "medium"
+        ? "w-44 h-44 sm:w-56 sm:h-56 lg:w-64 lg:h-64"
+        : photoConfig.size === "xlarge"
+          ? "w-64 h-64 sm:w-80 sm:h-80 lg:w-96 lg:h-96"
+          : "w-56 h-56 sm:w-72 sm:h-72 lg:w-80 lg:h-80 xl:w-[340px] xl:h-[340px]";
+  const heroPhotoWrapperHeight =
+    photoConfig.size === "xlarge"
+      ? "h-[380px] sm:h-[460px] lg:h-[540px]"
       : photoConfig.size === "large"
-        ? "w-48 h-48 sm:w-64 sm:h-64 lg:w-72 lg:h-72"
-        : "w-40 h-40 sm:w-52 sm:h-52 lg:w-60 lg:h-60";
+        ? "h-[360px] sm:h-[420px] lg:h-[500px]"
+        : "h-[320px] sm:h-[360px] lg:h-[460px]";
   const photoPositionClass = photoConfig.position === "center" ? "object-center" : "object-top";
 
   const sectionOrder = themeSettings?.sectionOrder 
@@ -250,11 +259,15 @@ export default function Home() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 1, delay: 0.2 }}
               style={{ y: enableParallax ? shapesY : 0 }}
-              className="relative flex justify-center items-center h-[320px] sm:h-[360px] lg:h-[460px] z-10 w-full mt-10 lg:mt-0"
+              className={`relative flex justify-center items-center ${heroPhotoWrapperHeight} z-10 w-full mt-10 lg:mt-0`}
             >
               <div className="absolute inset-0 bg-primary/20 blur-[100px] rounded-full max-w-md mx-auto"></div>
               
-              <div className={`relative ${photoSizeClasses} rounded-full p-2 bg-gradient-to-br from-primary/30 to-secondary/30 backdrop-blur-3xl border border-white/10 shadow-2xl shrink-0`}>
+              <div
+                onClick={() => profile.profileImage && setZoomedImage({ src: profile.profileImage, alt: profile.name || "Profile Photo" })}
+                className={`relative ${photoSizeClasses} rounded-full p-2 bg-gradient-to-br from-primary/30 to-secondary/30 backdrop-blur-3xl border border-white/10 shadow-2xl shrink-0 transition-all duration-300 ${profile.profileImage ? "cursor-zoom-in hover:scale-[1.03]" : ""}`}
+                title={profile.profileImage ? "Click to enlarge photo" : undefined}
+              >
                 <div className="w-full h-full rounded-full overflow-hidden border border-white/5 bg-surface-elevated relative flex items-center justify-center">
                   <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
                   <span className="text-8xl font-black text-text-muted/30 absolute z-0 select-none">
@@ -533,7 +546,8 @@ export default function Home() {
                     <img 
                       src={project.imageUrl} 
                       alt={project.title} 
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 relative z-10" 
+                      onClick={() => setZoomedImage({ src: project.imageUrl, alt: project.title })}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 relative z-10 cursor-zoom-in" 
                       loading="lazy"
                       onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                     />
@@ -619,6 +633,28 @@ export default function Home() {
   return (
     <main className="min-h-screen relative overflow-hidden">
       {sectionOrder.map((sectionId: string) => renderSection(sectionId))}
+
+      {zoomedImage && (
+        <div
+          onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
+        >
+          <button
+            type="button"
+            onClick={() => setZoomedImage(null)}
+            aria-label="Close image preview"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors"
+          >
+            <X size={24} />
+          </button>
+          <img
+            src={zoomedImage.src}
+            alt={zoomedImage.alt}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88vh] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-white/15 cursor-default"
+          />
+        </div>
+      )}
     </main>
   );
 }

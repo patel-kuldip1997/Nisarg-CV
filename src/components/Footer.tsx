@@ -4,16 +4,20 @@ import { usePathname } from "next/navigation";
 import { Code, Link as LinkIcon, Mail, ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useTheme } from "./ThemeProvider";
+import { PORTFOLIO_THEMES } from "@/lib/designThemes";
 
 export default function Footer() {
   const pathname = usePathname();
+  const theme = useTheme();
   const [profile, setProfile] = useState<any>(null);
 
   useEffect(() => {
     fetch('/api/profile').then(res => res.json()).then(data => setProfile(data));
   }, []);
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/themes") || !profile) return null;
+  const usesStudioTheme = pathname === "/" && PORTFOLIO_THEMES.some((t) => t.id === theme?.activeMasterTheme);
+  if (pathname.startsWith("/admin") || pathname.startsWith("/themes") || usesStudioTheme || !profile) return null;
 
   const getInitials = (name: string) => {
     if (!name) return "KP";
@@ -22,21 +26,21 @@ export default function Footer() {
   const initials = getInitials(profile.name);
 
   return (
-    <footer className="relative mt-32 border-t border-white/5 bg-background overflow-hidden">
+    <footer className="relative mt-32 border-t border-border bg-background overflow-hidden">
       {/* Subtle top gradient */}
-      <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+      <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-[var(--border)] to-transparent"></div>
 
       <div className="dynamic-container py-20">
         
         {/* Top Section: CTA */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-20 pb-16 border-b border-white/5 gap-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-20 pb-16 border-b border-border gap-8">
           <div className="max-w-xl">
             <h2 className="text-4xl md:text-5xl font-bold text-[var(--text)] mb-4 tracking-tight">Let's build together.</h2>
             <p className="text-text-muted text-lg leading-relaxed">
               Open for new opportunities and exciting projects. If you're looking for a dedicated professional, let's talk.
             </p>
           </div>
-          <a href="#contact" className="group flex items-center justify-center gap-3 bg-white text-black px-8 py-4 rounded-full font-bold text-lg transition-transform hover:scale-105 active:scale-95">
+          <a href="#contact" className="group flex items-center justify-center gap-3 bg-[var(--primary)] text-[var(--on-primary)] px-8 py-4 rounded-full font-bold text-lg transition-transform hover:scale-105 active:scale-95">
             Get in touch
             <ArrowUpRight size={20} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
           </a>
@@ -108,7 +112,7 @@ export default function Footer() {
         </div>
         
         {/* Copyright & Back to Top */}
-        <div className="border-t border-white/5 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-[var(--text)]/40 font-medium tracking-wide text-center sm:text-left">
+        <div className="border-t border-border pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-[var(--text-muted)] font-medium tracking-wide text-center sm:text-left">
           <p>© {new Date().getFullYear()} {profile.name}. All rights reserved.</p>
           <button 
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 

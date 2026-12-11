@@ -24,6 +24,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { toast } from "react-toastify";
 import {
   DEFAULT_CERTIFICATIONS,
   DEFAULT_SERVICES,
@@ -42,6 +43,7 @@ interface ThemeRendererProps {
   experience: any[];
   education: any[];
   projects: any[];
+  isLiveSite?: boolean;
 }
 
 export default function ThemeRenderer({
@@ -52,9 +54,15 @@ export default function ThemeRenderer({
   experience,
   education,
   projects,
+  isLiveSite = false,
 }: ThemeRendererProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [contactSent, setContactSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactSubject, setContactSubject] = useState("");
+  const [contactMessage, setContactMessage] = useState("");
   const [activeSidebarNav, setActiveSidebarNav] = useState("about");
 
   const isMobile = viewport === "mobile";
@@ -228,7 +236,9 @@ export default function ThemeRenderer({
       theme.archetype === "centered-minimal" ||
       theme.archetype === "indigo-soft" ||
       theme.archetype === "scandinavian-airy";
-    return (
+    const isSidebarLayout = theme.archetype === "tech-sidebar" && !isMobile;
+
+  return (
       <div
         className="relative flex items-center justify-center shrink-0 overflow-hidden"
         style={{
@@ -262,9 +272,51 @@ export default function ThemeRenderer({
     );
   };
 
+  const handleLiveContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isLiveSite) {
+      setContactSent(true);
+      setTimeout(() => setContactSent(false), 3000);
+      return;
+    }
+    if (!contactName.trim() || !contactEmail.trim() || !contactMessage.trim()) {
+      toast.warning("Please fill in your name, email, and message.");
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: contactName.trim(),
+          email: contactEmail.trim(),
+          message: contactSubject.trim() ? `[${contactSubject.trim()}] ${contactMessage.trim()}` : contactMessage.trim(),
+        }),
+      });
+      if (res.ok) {
+        toast.success("Message sent successfully!");
+        setContactSent(true);
+        setContactName("");
+        setContactEmail("");
+        setContactSubject("");
+        setContactMessage("");
+      } else {
+        toast.error("Failed to send message. Please try again.");
+      }
+    } catch {
+      toast.error("Network error sending message.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   const SocialLinksRow = () => (
     <div className="flex items-center gap-2.5 pt-1">
-      <span
+      <a
+        href={isLiveSite && profile?.linkedinUrl ? profile.linkedinUrl : undefined}
+        target={isLiveSite && profile?.linkedinUrl ? "_blank" : undefined}
+        rel="noopener noreferrer"
         className="w-9 h-9 flex items-center justify-center border cursor-pointer transition-opacity hover:opacity-80"
         style={{ borderColor: c.border, background: c.surface, color: c.text, borderRadius: theme.radius }}
         title="LinkedIn"
@@ -274,8 +326,11 @@ export default function ThemeRenderer({
           <rect width="4" height="12" x="2" y="9" />
           <circle cx="4" cy="4" r="2" />
         </svg>
-      </span>
-      <span
+      </a>
+      <a
+        href={isLiveSite && profile?.githubUrl ? profile.githubUrl : undefined}
+        target={isLiveSite && profile?.githubUrl ? "_blank" : undefined}
+        rel="noopener noreferrer"
         className="w-9 h-9 flex items-center justify-center border cursor-pointer transition-opacity hover:opacity-80"
         style={{ borderColor: c.border, background: c.surface, color: c.text, borderRadius: theme.radius }}
         title="GitHub"
@@ -284,14 +339,37 @@ export default function ThemeRenderer({
           <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
           <path d="M9 18c-4.51 2-5-2-7-2" />
         </svg>
-      </span>
-      <span
+      </a>
+      <a
+        href={isLiveSite && profile?.email ? `mailto:${profile.email}` : undefined}
         className="w-9 h-9 flex items-center justify-center border cursor-pointer transition-opacity hover:opacity-80"
         style={{ borderColor: c.border, background: c.surface, color: c.text, borderRadius: theme.radius }}
         title="Email"
       >
         <Mail size={16} />
-      </span>
+      </a>
+    </div>
+  );
+
+  const HeroActions = ({ centered = false, uppercase = false }: { centered?: boolean; uppercase?: boolean }) => (
+    <div className={`flex flex-wrap items-center gap-3 pt-2 ${centered ? "justify-center" : ""}`}>
+      <a
+        href={isLiveSite ? "#sec-contact" : undefined}
+        className={`px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer ${uppercase ? "uppercase" : ""}`}
+        style={getPrimaryBtnStyle()}
+      >
+        Contact Me <ArrowRight size={14} />
+      </a>
+      <a
+        href={isLiveSite && profile?.resumeUrl ? profile.resumeUrl : undefined}
+        target={isLiveSite && profile?.resumeUrl ? "_blank" : undefined}
+        rel="noopener noreferrer"
+        className={`px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer ${uppercase ? "uppercase" : ""}`}
+        style={getOutlineBtnStyle()}
+      >
+        <Download size={14} /> Download Resume
+      </a>
+      {!centered && <SocialLinksRow />}
     </div>
   );
 
@@ -324,7 +402,9 @@ export default function ThemeRenderer({
               <nav className="space-y-1">
                 {navItems.map((item) => {
                   const active = activeSidebarNav === item.toLowerCase();
-                  return (
+                  const isSidebarLayout = theme.archetype === "tech-sidebar" && !isMobile;
+
+  return (
                     <button
                       key={item}
                       type="button"
@@ -385,8 +465,9 @@ export default function ThemeRenderer({
                 {!isMobile ? (
                   <nav className="flex items-center gap-5">
                     {navItems.slice(0, isTablet ? 4 : 6).map((item, idx) => (
-                      <span
+                      <a
                         key={item}
+                        href={isLiveSite ? `#sec-${item.toLowerCase()}` : undefined}
                         className="text-xs font-semibold cursor-pointer pb-0.5"
                         style={{
                           color: idx === 0 ? c.primary : c.textMuted,
@@ -394,14 +475,15 @@ export default function ThemeRenderer({
                         }}
                       >
                         {item}
-                      </span>
+                      </a>
                     ))}
-                    <span
+                    <a
+                      href={isLiveSite ? "#sec-contact" : undefined}
                       className="px-4 py-2 text-xs font-bold cursor-pointer"
                       style={getPrimaryBtnStyle()}
                     >
                       Contact Me
-                    </span>
+                    </a>
                   </nav>
                 ) : (
                   <button
@@ -419,9 +501,15 @@ export default function ThemeRenderer({
               {isMobile && mobileMenuOpen && (
                 <div className="mt-3 pt-3 border-t flex flex-col gap-2" style={{ borderColor: c.border }}>
                   {navItems.map((item) => (
-                    <span key={item} className="text-xs font-semibold py-1.5" style={{ color: c.textMuted }}>
+                    <a
+                      key={item}
+                      href={isLiveSite ? `#sec-${item.toLowerCase()}` : undefined}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="text-xs font-semibold py-1.5"
+                      style={{ color: c.textMuted }}
+                    >
                       {item}
-                    </span>
+                    </a>
                   ))}
                 </div>
               )}
@@ -449,15 +537,7 @@ export default function ThemeRenderer({
                         {displayIntro}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 mt-6">
-                      <span className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getPrimaryBtnStyle()}>
-                        Contact Me <ArrowRight size={14} />
-                      </span>
-                      <span className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getOutlineBtnStyle()}>
-                        <Download size={14} /> Download Resume
-                      </span>
-                      <SocialLinksRow />
-                    </div>
+                    <HeroActions />
                   </div>
                   <div
                     className={`${isMobile ? "" : "col-span-4"} p-6 flex flex-col items-center justify-center text-center`}
@@ -495,15 +575,7 @@ export default function ThemeRenderer({
                     <p className="text-sm leading-relaxed max-w-xl" style={{ color: c.textMuted }}>
                       {displayIntro}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getPrimaryBtnStyle()}>
-                        Contact Me <ArrowRight size={14} />
-                      </span>
-                      <span className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getOutlineBtnStyle()}>
-                        <Download size={14} /> Download Resume
-                      </span>
-                      <SocialLinksRow />
-                    </div>
+                    <HeroActions />
                   </div>
                   <div className={`${isMobile ? "" : "col-span-5"} overflow-hidden`} style={getCardStyle()}>
                     <div className="flex items-center gap-2 px-4 py-2.5 border-b text-xs" style={{ borderColor: c.border, background: c.surfaceAlt, ...monoStyle }}>
@@ -536,15 +608,7 @@ export default function ThemeRenderer({
                       <p className="text-sm leading-relaxed max-w-xl mb-6" style={{ color: c.textMuted }}>
                         {displayIntro}
                       </p>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <span className="px-5 py-2.5 text-xs font-bold uppercase" style={getPrimaryBtnStyle()}>
-                          Contact Me
-                        </span>
-                        <span className="px-5 py-2.5 text-xs font-bold uppercase" style={getOutlineBtnStyle()}>
-                          Download Resume
-                        </span>
-                        <SocialLinksRow />
-                      </div>
+                      <HeroActions uppercase />
                     </div>
                     <div className={`${isMobile ? "" : "col-span-4"} flex justify-end`}>
                       <PortraitFrame compact />
@@ -569,14 +633,7 @@ export default function ThemeRenderer({
                   <p className="text-sm sm:text-base leading-relaxed max-w-2xl" style={{ color: c.textMuted }}>
                     {displayIntro}
                   </p>
-                  <div className="flex flex-wrap justify-center items-center gap-3 pt-2">
-                    <span className="px-6 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getPrimaryBtnStyle()}>
-                      Contact Me <ArrowRight size={14} />
-                    </span>
-                    <span className="px-6 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getOutlineBtnStyle()}>
-                      <Download size={14} /> Download Resume
-                    </span>
-                  </div>
+                  <HeroActions centered />
                   <SocialLinksRow />
                 </div>
               ) : (
@@ -595,15 +652,7 @@ export default function ThemeRenderer({
                     <p className="text-sm leading-relaxed max-w-xl" style={{ color: c.textMuted }}>
                       {displayIntro}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <span className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getPrimaryBtnStyle()}>
-                        Contact Me <ArrowRight size={14} />
-                      </span>
-                      <span className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2" style={getOutlineBtnStyle()}>
-                        <Download size={14} /> Download Resume
-                      </span>
-                      <SocialLinksRow />
-                    </div>
+                    <HeroActions />
                   </div>
                   <div className={`${isMobile ? "flex justify-center" : "col-span-5 flex justify-end"}`}>
                     <PortraitFrame />
@@ -614,7 +663,7 @@ export default function ThemeRenderer({
           </section>
 
           {/* C. ABOUT ME & HIGHLIGHTS (Alternating section background) */}
-          <section className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.sectionAlt }}>
+          <section id="sec-about" className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.sectionAlt }}>
             <div className={`max-w-6xl mx-auto grid gap-6 items-stretch ${isMobile ? "grid-cols-1" : "grid-cols-12"}`}>
               <div className={`${isMobile ? "" : "col-span-7"} p-6 sm:p-8 flex flex-col justify-center`} style={getCardStyle()}>
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest mb-2" style={{ ...monoStyle, color: c.secondary }}>
@@ -643,7 +692,7 @@ export default function ThemeRenderer({
           </section>
 
           {/* D. SKILLS & TECHNOLOGIES */}
-          <section className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.background }}>
+          <section id="sec-skills" className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.background }}>
             <div className="max-w-6xl mx-auto">
               {sectionHeader("02 · Expertise", "Skills & Technologies")}
               <div className={`grid gap-5 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
@@ -684,7 +733,7 @@ export default function ThemeRenderer({
           </section>
 
           {/* E. WORK EXPERIENCE TIMELINE */}
-          <section className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.sectionAlt }}>
+          <section id="sec-experience" className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.sectionAlt }}>
             <div className="max-w-6xl mx-auto">
               {sectionHeader("03 · Career Journey", "Work Experience")}
               <div className="space-y-4">
@@ -748,7 +797,7 @@ export default function ThemeRenderer({
           </section>
 
           {/* F. PROJECTS PORTFOLIO (12-col responsive grid) */}
-          <section className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.background }}>
+          <section id="sec-projects" className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.background }}>
             <div className="max-w-6xl mx-auto">
               {sectionHeader("04 · Portfolio", "Featured Projects")}
               <div className={`grid gap-6 ${isMobile ? "grid-cols-1" : isTablet ? "grid-cols-2" : "grid-cols-3"}`}>
@@ -804,12 +853,24 @@ export default function ThemeRenderer({
                           </p>
                         </div>
                         <div className="flex items-center justify-between pt-3 border-t text-xs font-semibold" style={{ borderColor: c.border }}>
-                          <span className="inline-flex items-center gap-1" style={{ color: c.secondary }}>
+                          <a
+                            href={isLiveSite && proj.liveUrl ? proj.liveUrl : isLiveSite && proj.id ? `/project/${proj.id}` : undefined}
+                            target={isLiveSite && proj.liveUrl ? "_blank" : undefined}
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1"
+                            style={{ color: c.secondary }}
+                          >
                             Live Demo <ExternalLink size={13} />
-                          </span>
-                          <span className="inline-flex items-center gap-1" style={{ color: c.textMuted }}>
+                          </a>
+                          <a
+                            href={isLiveSite && proj.githubUrl ? proj.githubUrl : undefined}
+                            target={isLiveSite && proj.githubUrl ? "_blank" : undefined}
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1"
+                            style={{ color: c.textMuted }}
+                          >
                             <Code2 size={13} /> Source Code
-                          </span>
+                          </a>
                         </div>
                       </div>
                     </div>
@@ -819,7 +880,7 @@ export default function ThemeRenderer({
           </section>
 
           {/* G. EDUCATION & CERTIFICATIONS + SERVICES & TESTIMONIALS */}
-          <section className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.sectionAlt }}>
+          <section id="sec-certifications" className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.sectionAlt }}>
             <div className="max-w-6xl mx-auto space-y-10">
               <div className={`grid gap-8 ${isMobile ? "grid-cols-1" : "grid-cols-12"}`}>
                 <div className={isMobile ? "" : "col-span-5"}>
@@ -920,7 +981,7 @@ export default function ThemeRenderer({
           </section>
 
           {/* H. CONTACT SECTION (Name, Email, Subject, Message) */}
-          <section className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.background }}>
+          <section id="sec-contact" className={isMobile ? "px-4 py-10" : "px-8 py-12"} style={{ background: c.background }}>
             <div className="max-w-6xl mx-auto p-6 sm:p-10" style={getCardStyle()}>
               <div className={`grid gap-8 ${isMobile ? "grid-cols-1" : "grid-cols-12"}`}>
                 <div className={isMobile ? "" : "col-span-5"}>
@@ -945,22 +1006,22 @@ export default function ThemeRenderer({
                 </div>
 
                 <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setContactSent(true);
-                    setTimeout(() => setContactSent(false), 3000);
-                  }}
+                  onSubmit={handleLiveContactSubmit}
                   className={`${isMobile ? "" : "col-span-7"} space-y-3`}
                 >
                   <div className={`grid gap-3 ${isMobile ? "grid-cols-1" : "grid-cols-2"}`}>
                     <input
                       type="text"
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
                       placeholder="Your Name"
                       className="w-full px-3.5 py-2.5 text-xs border outline-none"
                       style={{ background: c.surfaceAlt, borderColor: c.border, borderRadius: theme.radius, color: c.text }}
                     />
                     <input
                       type="email"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
                       placeholder="Email Address"
                       className="w-full px-3.5 py-2.5 text-xs border outline-none"
                       style={{ background: c.surfaceAlt, borderColor: c.border, borderRadius: theme.radius, color: c.text }}
@@ -968,24 +1029,31 @@ export default function ThemeRenderer({
                   </div>
                   <input
                     type="text"
+                    value={contactSubject}
+                    onChange={(e) => setContactSubject(e.target.value)}
                     placeholder="Subject"
                     className="w-full px-3.5 py-2.5 text-xs border outline-none"
                     style={{ background: c.surfaceAlt, borderColor: c.border, borderRadius: theme.radius, color: c.text }}
                   />
                   <textarea
                     rows={3}
+                    value={contactMessage}
+                    onChange={(e) => setContactMessage(e.target.value)}
                     placeholder="Message details..."
                     className="w-full px-3.5 py-2.5 text-xs border outline-none"
                     style={{ background: c.surfaceAlt, borderColor: c.border, borderRadius: theme.radius, color: c.text }}
                   />
                   <button
                     type="submit"
+                    disabled={sending}
                     className="px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2"
                     style={getPrimaryBtnStyle()}
                   >
-                    {contactSent ? (
+                    {sending ? (
+                      "Sending..."
+                    ) : contactSent ? (
                       <>
-                        <CheckCircle2 size={14} /> Prototype Inquiry Received
+                        <CheckCircle2 size={14} /> {isLiveSite ? "Message Sent!" : "Prototype Inquiry Received"}
                       </>
                     ) : (
                       <>

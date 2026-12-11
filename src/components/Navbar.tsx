@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import { PORTFOLIO_THEMES } from "@/lib/designThemes";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -19,8 +20,9 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Exclude admin and themes studio routes
-  if (pathname.startsWith("/admin") || pathname.startsWith("/themes")) return null;
+  // Exclude admin, themes studio, and homepage when a 20-Studio theme renders its own header
+  const usesStudioTheme = pathname === "/" && PORTFOLIO_THEMES.some((t) => t.id === theme?.activeMasterTheme);
+  if (pathname.startsWith("/admin") || pathname.startsWith("/themes") || usesStudioTheme) return null;
 
   const navLinks = [
     { name: "Home", path: pathname === "/" ? "#home" : "/#home" },
@@ -189,7 +191,7 @@ export default function Navbar() {
                 >
                   <div className="grid grid-cols-2 gap-2">
                     {navLinks.map((link) => (
-                      <a key={link.name} href={link.path} onClick={() => setMobileMenuOpen(false)} className="text-center p-3 text-[var(--text)] hover:bg-[var(--primary)] hover:text-white transition-colors" style={{ borderRadius: 'calc(var(--radius) / 2)' }}>
+                      <a key={link.name} href={link.path} onClick={() => setMobileMenuOpen(false)} className="text-center p-3 text-[var(--text)] hover:bg-[var(--primary)] hover:text-[var(--on-primary)] transition-colors" style={{ borderRadius: 'calc(var(--radius) / 2)' }}>
                         {link.name}
                       </a>
                     ))}

@@ -54,7 +54,7 @@ export default function Sidebar({ isCollapsed = false, setIsCollapsed = () => {}
     { label: "Skills", href: "/admin/skills", icon: FileText },
     { label: "Projects", href: "/admin/projects", icon: FolderKanban },
     { label: "Theme", href: "/admin/theme", icon: Palette },
-    { label: "20-Theme Studio", href: "/themes", icon: Sparkles },
+    { label: "20-Theme Studio", href: "/themes?from=admin", icon: Sparkles },
     { label: "Messages", href: "/admin/messages", icon: Mail },
   ];
 

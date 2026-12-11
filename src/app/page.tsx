@@ -7,6 +7,8 @@ import { toast } from "react-toastify";
 import { useTheme } from "@/components/ThemeProvider";
 import Typewriter from "@/components/Typewriter";
 import { parseProfileMeta } from "@/lib/profileMeta";
+import { PORTFOLIO_THEMES } from "@/lib/designThemes";
+import ThemeRenderer, { ViewportMode } from "@/components/ThemeRenderer";
 
 export default function Home() {
   const theme = useTheme();
@@ -32,6 +34,17 @@ export default function Home() {
   const [themeSettings, setThemeSettings] = useState<any>(null);
   const [customSections, setCustomSections] = useState<any[]>([]);
   const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
+  const [liveViewport, setLiveViewport] = useState<ViewportMode>("desktop");
+
+  useEffect(() => {
+    const syncViewport = () => {
+      const w = window.innerWidth;
+      setLiveViewport(w < 640 ? "mobile" : w < 1024 ? "tablet" : "desktop");
+    };
+    syncViewport();
+    window.addEventListener("resize", syncViewport);
+    return () => window.removeEventListener("resize", syncViewport);
+  }, []);
 
   useEffect(() => {
     fetch('/api/theme', { cache: 'no-store' }).then(res => res.json()).then(data => setThemeSettings(data));
@@ -70,6 +83,24 @@ export default function Home() {
   };
 
   if (!profile) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+
+  const matchedStudioTheme = PORTFOLIO_THEMES.find(
+    (t) => t.id === (themeSettings?.activeMasterTheme || theme?.activeMasterTheme)
+  );
+  if (matchedStudioTheme) {
+    return (
+      <ThemeRenderer
+        theme={matchedStudioTheme}
+        viewport={liveViewport}
+        isLiveSite={true}
+        profile={profile}
+        skills={skills}
+        experience={experience}
+        education={education}
+        projects={projects}
+      />
+    );
+  }
 
   const { badges: heroBadges, stats: heroStats, photoConfig } = parseProfileMeta(profile);
   const visibleStats = heroStats.filter((s) => s.visible && (s.label || s.value));
@@ -246,7 +277,7 @@ export default function Home() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-12 pt-8 border-t border-border w-full max-w-2xl">
                   {visibleStats.map((stat) => (
                     <div key={stat.id}>
-                      <h4 className="text-3xl font-black text-white mb-1">{stat.value}</h4>
+                      <h4 className="text-3xl font-black text-[var(--text)] mb-1">{stat.value}</h4>
                       <p className="text-xs text-text-muted font-bold uppercase tracking-wider">{stat.label}</p>
                     </div>
                   ))}
@@ -265,10 +296,10 @@ export default function Home() {
               
               <div
                 onClick={() => profile.profileImage && setZoomedImage({ src: profile.profileImage, alt: profile.name || "Profile Photo" })}
-                className={`relative ${photoSizeClasses} rounded-full p-2 bg-gradient-to-br from-primary/30 to-secondary/30 backdrop-blur-3xl border border-white/10 shadow-2xl shrink-0 transition-all duration-300 ${profile.profileImage ? "cursor-zoom-in hover:scale-[1.03]" : ""}`}
+                className={`relative ${photoSizeClasses} rounded-full p-2 bg-gradient-to-br from-primary/30 to-secondary/30 backdrop-blur-3xl border border-border shadow-2xl shrink-0 transition-all duration-300 ${profile.profileImage ? "cursor-zoom-in hover:scale-[1.03]" : ""}`}
                 title={profile.profileImage ? "Click to enlarge photo" : undefined}
               >
-                <div className="w-full h-full rounded-full overflow-hidden border border-white/5 bg-surface-elevated relative flex items-center justify-center">
+                <div className="w-full h-full rounded-full overflow-hidden border border-border bg-surface-elevated relative flex items-center justify-center">
                   <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
                   <span className="text-8xl font-black text-text-muted/30 absolute z-0 select-none">
                     {profile.name ? profile.name.charAt(0).toUpperCase() : 'P'}
@@ -307,15 +338,15 @@ export default function Home() {
 
                   return (
                     <div key={index} className="absolute z-20 transform -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
-                      <motion.div animate={{ y: [-12, 12, -12] }} transition={{ repeat: Infinity, duration: duration, ease: "easeInOut", delay: delay }} className="bg-surface-elevated/60 backdrop-blur-md border border-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.5)] rounded-full px-4 py-2 sm:px-5 sm:py-2.5 flex items-center gap-2 sm:gap-3 whitespace-nowrap overflow-hidden hover:bg-surface-elevated/80 hover:scale-105 transition-all cursor-default">
+                      <motion.div animate={{ y: [-12, 12, -12] }} transition={{ repeat: Infinity, duration: duration, ease: "easeInOut", delay: delay }} className="bg-[var(--card-bg)] backdrop-blur-md border border-border shadow-lg rounded-full px-4 py-2 sm:px-5 sm:py-2.5 flex items-center gap-2 sm:gap-3 whitespace-nowrap overflow-hidden hover:scale-105 transition-all cursor-default">
                         {badge.type === 'image' && badgeValue ? (
-                          <div className="w-8 h-8 sm:w-10 sm:h-10 bg-white/5 rounded-full p-1.5 flex items-center justify-center">
+                          <div className="w-8 h-8 sm:w-10 sm:h-10 bg-primary/10 rounded-full p-1.5 flex items-center justify-center">
                             <img src={badgeValue} alt="Badge" className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]" loading="lazy" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
                           </div>
                         ) : (
                           <>
                             <div className="p-1.5 sm:p-2 bg-primary/20 rounded-full flex items-center justify-center"><Code2 size={16} className="text-primary drop-shadow-[0_0_8px_rgba(var(--primary),0.8)] sm:w-[18px] sm:h-[18px]" /></div>
-                            <span className="font-bold text-xs sm:text-sm tracking-wide text-white drop-shadow-md pr-1">{badgeValue || "Skill"}</span>
+                            <span className="font-bold text-xs sm:text-sm tracking-wide text-[var(--text)] pr-1">{badgeValue || "Skill"}</span>
                           </>
                         )}
                       </motion.div>
@@ -368,21 +399,21 @@ export default function Home() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: groupIndex * 0.1, duration: 0.5 }}
-                  className="flex-grow max-w-[500px] w-full p-8 border rounded-3xl border-white/5 bg-surface-elevated/20 hover:bg-surface-elevated/40 backdrop-blur-xl transition-all duration-500 shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgba(var(--primary-rgb, 59,130,246),0.1)] group"
+                  className="flex-grow max-w-[500px] w-full p-8 border rounded-3xl border-border bg-[var(--card-bg)] hover:bg-[var(--card-hover-bg)] backdrop-blur-xl transition-all duration-500 shadow-lg group"
                 >
                   <div className="flex flex-col items-center mb-8">
-                    <h3 className="text-2xl font-bold text-white tracking-wide uppercase text-center group-hover:text-primary transition-colors duration-300">{groupName}</h3>
+                    <h3 className="text-2xl font-bold text-[var(--text)] tracking-wide uppercase text-center group-hover:text-primary transition-colors duration-300">{groupName}</h3>
                     <div className="w-12 h-1 bg-primary/30 mt-3 rounded-full group-hover:bg-primary group-hover:w-24 transition-all duration-500"></div>
                   </div>
                   <div className="flex flex-wrap justify-center gap-3">
                     {groupSkills.map((skill: any) => (
-                      <div key={skill.id} className="flex items-center gap-2.5 px-5 py-2.5 rounded-full border border-white/10 bg-surface-elevated/50 hover:bg-primary/10 hover:border-primary/30 transition-all duration-300 cursor-default shadow-sm hover:shadow-[0_0_15px_rgba(var(--primary-rgb, 59,130,246),0.2)] hover:-translate-y-0.5">
+                      <div key={skill.id} className="flex items-center gap-2.5 px-5 py-2.5 rounded-full border border-border bg-surface-elevated/70 hover:bg-primary/10 hover:border-primary/30 transition-all duration-300 cursor-default shadow-sm hover:-translate-y-0.5">
                         {skill.icon ? (
                           <img src={skill.icon} alt={skill.name} className="w-5 h-5 object-contain drop-shadow-md" />
                         ) : (
                           <Code2 size={16} className="text-primary/70" />
                         )}
-                        <span className="text-[15px] font-semibold tracking-wide text-white/90">{skill.name}</span>
+                        <span className="text-[15px] font-semibold tracking-wide text-[var(--text)]">{skill.name}</span>
                       </div>
                     ))}
                   </div>
@@ -405,13 +436,13 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }} 
                 viewport={{ once: true }} 
                 transition={{ delay: catIndex * 0.1 }}
-                className="p-8 md:p-10 rounded-3xl bg-surface-elevated/30 border border-white/5 hover:bg-surface-elevated/50 transition-colors duration-500 backdrop-blur-xl"
+                className="p-8 md:p-10 rounded-3xl glass-card border border-border transition-colors duration-500 backdrop-blur-xl"
               >
-                <div className="flex items-center gap-4 mb-8 border-b border-white/5 pb-6">
+                <div className="flex items-center gap-4 mb-8 border-b border-border pb-6">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                     {categoryName.toLowerCase().includes('design') ? <Activity size={20} /> : <Code2 size={20} />}
                   </div>
-                  <h3 className="text-2xl font-bold text-white tracking-tight">{categoryName}</h3>
+                  <h3 className="text-2xl font-bold text-[var(--text)] tracking-tight">{categoryName}</h3>
                 </div>
                 
                 <div className="space-y-6">
@@ -435,11 +466,11 @@ export default function Home() {
                                 <IconComponent size={18} strokeWidth={2} />
                               </span>
                             )}
-                            <span className="text-[15px] font-semibold text-white/90 tracking-wide">{skill.name}</span>
+                            <span className="text-[15px] font-semibold text-[var(--text)] tracking-wide">{skill.name}</span>
                           </div>
-                          <span className="text-sm font-bold text-text-muted group-hover:text-white transition-colors duration-300">{skill.level}%</span>
+                          <span className="text-sm font-bold text-text-muted group-hover:text-[var(--text)] transition-colors duration-300">{skill.level}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-black/40 rounded-full overflow-hidden border border-white/5">
+                        <div className="w-full h-1.5 bg-[var(--track-bg)] rounded-full overflow-hidden border border-border">
                           <motion.div 
                             initial={{ width: 0 }} 
                             whileInView={{ width: `${skill.level}%` }} 
@@ -473,7 +504,7 @@ export default function Home() {
               <motion.div key={exp.id} initial={{ opacity: 0, x: -50 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.1 }} className="relative glass-card p-6 sm:p-8 group">
                 <div className="absolute -left-[43px] top-8 w-5 h-5 rounded-full bg-primary border-4 border-background shadow-[0_0_10px_rgba(59,130,246,0.8)] group-hover:scale-125 transition-transform" />
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
-                  <h3 className="text-2xl font-bold text-white group-hover:text-primary transition-colors">{exp.position}</h3>
+                  <h3 className="text-2xl font-bold text-[var(--text)] group-hover:text-primary transition-colors">{exp.position}</h3>
                   <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/20 whitespace-nowrap shrink-0 w-fit">
                     {exp.startDate} - {exp.endDate}
                   </span>
@@ -514,7 +545,7 @@ export default function Home() {
                 </div>
                 <div className="flex-1">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-2 gap-2">
-                    <h3 className="text-2xl font-bold text-white group-hover:text-primary transition-colors">{edu.degree}</h3>
+                    <h3 className="text-2xl font-bold text-[var(--text)] group-hover:text-primary transition-colors">{edu.degree}</h3>
                     <span className="inline-flex items-center justify-center px-3.5 py-1 rounded-full bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/20 whitespace-nowrap shrink-0 w-fit">
                       {edu.startDate} - {edu.endDate}
                     </span>
@@ -557,7 +588,7 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="p-6 flex flex-col flex-grow">
-                  <h3 className="text-xl font-bold text-white mb-3 group-hover:text-primary transition-colors">{project.title}</h3>
+                  <h3 className="text-xl font-bold text-[var(--text)] mb-3 group-hover:text-primary transition-colors">{project.title}</h3>
                   <p className="text-text-muted text-sm mb-6 flex-grow leading-relaxed">{project.shortDesc}</p>
                   
                   <div className="flex flex-wrap gap-2 mb-6">
@@ -571,7 +602,7 @@ export default function Home() {
 
                   <div className="flex items-center gap-4 pt-4 border-t border-border">
                     {project.githubUrl && (
-                      <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-text-muted hover:text-white transition-colors">
+                      <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-text-muted hover:text-[var(--text)] transition-colors">
                         <Code size={16} /> Code
                       </a>
                     )}
@@ -604,17 +635,17 @@ export default function Home() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label htmlFor="name" className="text-sm font-medium text-text-muted">Your Name</label>
-                  <input type="text" id="name" value={name} onChange={e => setName(e.target.value)} required className="w-full bg-surface-elevated/50 border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary transition-colors" placeholder="John Doe" />
+                  <input type="text" id="name" value={name} onChange={e => setName(e.target.value)} required className="w-full bg-[var(--surface)] border border-border rounded-lg px-4 py-3 text-[var(--text)] focus:outline-none focus:border-primary transition-colors" placeholder="John Doe" />
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="email" className="text-sm font-medium text-text-muted">Email Address</label>
-                  <input type="email" id="email" value={email} onChange={e => setEmail(e.target.value)} required className="w-full bg-surface-elevated/50 border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary transition-colors" placeholder="john@example.com" />
+                  <input type="email" id="email" value={email} onChange={e => setEmail(e.target.value)} required className="w-full bg-[var(--surface)] border border-border rounded-lg px-4 py-3 text-[var(--text)] focus:outline-none focus:border-primary transition-colors" placeholder="john@example.com" />
                 </div>
               </div>
               
               <div className="space-y-2">
                 <label htmlFor="message" className="text-sm font-medium text-text-muted">Your Message</label>
-                <textarea id="message" value={message} onChange={e => setMessage(e.target.value)} required rows={5} className="w-full bg-surface-elevated/50 border border-border rounded-lg px-4 py-3 text-white focus:outline-none focus:border-primary transition-colors" placeholder="How can I help you?"></textarea>
+                <textarea id="message" value={message} onChange={e => setMessage(e.target.value)} required rows={5} className="w-full bg-[var(--surface)] border border-border rounded-lg px-4 py-3 text-[var(--text)] focus:outline-none focus:border-primary transition-colors" placeholder="How can I help you?"></textarea>
               </div>
 
               <button type="submit" disabled={sending} className="btn-primary w-full md:w-auto px-8 py-4 flex items-center justify-center gap-2">

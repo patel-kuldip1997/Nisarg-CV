@@ -37,36 +37,27 @@ export default function FigmaThemeCustomizer() {
       .finally(() => setLoading(false));
   }, []);
 
-  // LIVE PREVIEW ENGINE
+  // LIVE PREVIEW ENGINE (Scoped to right preview pane + Google Font loader)
   useEffect(() => {
     if (!formData) return;
-    
-    const root = document.documentElement;
-    root.style.setProperty('--primary', formData.primaryColor);
-    root.style.setProperty('--secondary', formData.secondaryColor);
-    root.style.setProperty('--accent', formData.accentColor);
-    root.style.setProperty('--background', formData.backgroundColor);
-    
+
     if (formData.fontFamily) {
       const fontId = 'dynamic-google-font-admin';
       let link = document.getElementById(fontId) as HTMLLinkElement;
-      
+
       const formattedFont = formData.fontFamily.replace(/ /g, '+');
       const fontUrl = `https://fonts.googleapis.com/css2?family=${formattedFont}:wght@300;400;500;600;700;800;900&display=swap`;
-      
+
       if (!link) {
         link = document.createElement('link');
         link.id = fontId;
         link.rel = 'stylesheet';
         document.head.appendChild(link);
       }
-      
+
       if (link.href !== fontUrl) {
         link.href = fontUrl;
       }
-      
-      document.body.style.setProperty('--font-primary', `"${formData.fontFamily}", sans-serif`);
-      document.body.style.fontFamily = 'var(--font-primary)';
     }
   }, [formData]);
 
@@ -174,8 +165,13 @@ export default function FigmaThemeCustomizer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
       });
-      if (res.ok) toast.success("Theme settings saved! Refresh the frontend to see changes.");
-      else toast.error("Failed to update theme.");
+      if (res.ok) {
+        toast.success("Theme settings published! Live site updated immediately.");
+        window.dispatchEvent(new CustomEvent("theme-updated", { detail: formData }));
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || "Failed to update theme.");
+      }
     } catch (err) {
       toast.error("An error occurred.");
     } finally {
@@ -186,18 +182,27 @@ export default function FigmaThemeCustomizer() {
   if (loading) return <div className="p-8">Loading ultimate design workspace...</div>;
 
   const getBrightness = (hex: string) => {
-    const rgb = parseInt(hex.slice(1), 16);
+    if (!hex || !hex.startsWith('#')) return 0;
+    let clean = hex.slice(1).trim();
+    if (clean.length === 3) clean = clean.split('').map(c => c + c).join('');
+    if (clean.length !== 6) return 0;
+    const rgb = parseInt(clean, 16);
+    if (isNaN(rgb)) return 0;
     return 0.2126 * ((rgb >> 16) & 0xff) + 0.7152 * ((rgb >> 8) & 0xff) + 0.0722 * ((rgb >> 0) & 0xff);
   };
-  const isLight = getBrightness(formData.backgroundColor) > 128;
+  const isLight = getBrightness(formData.backgroundColor) > 135;
   const textColor = isLight ? '#0f172a' : '#f8fafc';
   const textMuted = isLight ? '#475569' : '#94a3b8';
+  const onPrimary = getBrightness(formData.primaryColor) > 145 ? '#0f172a' : '#ffffff';
 
   const previewStyle = {
     '--primary': formData.primaryColor, '--secondary': formData.secondaryColor, '--accent': formData.accentColor,
     '--background': formData.backgroundColor, '--radius': formData.borderRadius, '--text': textColor, '--text-muted': textMuted,
-    '--surface': formData.surfaceColor, '--success': formData.successColor, '--warning': formData.warningColor,
-    '--error': formData.errorColor, '--info': formData.infoColor
+    '--on-primary': onPrimary, '--border': isLight ? '#d4dde8' : '#262626', '--border-subtle': isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)',
+    '--card-bg': isLight ? 'rgba(255,255,255,0.9)' : 'rgba(20,20,20,0.5)', '--card-hover-bg': isLight ? '#ffffff' : 'rgba(30,30,30,0.65)',
+    '--surface': formData.surfaceColor, '--surface-elevated': isLight ? '#eef2f6' : '#171717', '--success': formData.successColor, '--warning': formData.warningColor,
+    '--error': formData.errorColor, '--info': formData.infoColor,
+    fontFamily: `"${formData.fontFamily}", sans-serif`,
   } as React.CSSProperties;
 
   const dataAttributes = {
@@ -260,14 +265,19 @@ export default function FigmaThemeCustomizer() {
       <div className="w-full md:w-[450px] shrink-0 bg-surface border-r border-border h-full flex flex-col">
         
         {/* Header */}
-        <div className="p-4 border-b border-border flex justify-between items-center bg-surface-elevated/50">
-          <div className="flex items-center gap-2">
-            <Settings size={18} className="text-primary" />
-            <h1 className="font-bold text-white text-sm">V3 Ultimate Engine</h1>
+        <div className="p-4 border-b border-border flex justify-between items-center gap-2 bg-surface-elevated/50">
+          <div className="flex items-center gap-2 min-w-0">
+            <Settings size={18} className="text-primary shrink-0" />
+            <h1 className="font-bold text-white text-sm truncate">V3 Ultimate Engine</h1>
           </div>
-          <button onClick={handleSubmit} disabled={saving} className="bg-primary hover:bg-primary/90 text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-[0_0_15px_rgba(59,130,246,0.4)] flex items-center gap-2">
-            <Save size={14} /> {saving ? "Publishing..." : "Publish Site"}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <a href="/themes?from=admin" className="border border-border hover:border-primary text-white text-xs font-semibold px-3 py-2 rounded transition-colors flex items-center gap-1.5">
+              <Sparkles size={13} className="text-primary" /> 20 Themes
+            </a>
+            <button onClick={handleSubmit} disabled={saving} className="bg-primary hover:bg-primary/90 text-white text-xs font-semibold px-4 py-2 rounded transition-colors shadow-[0_0_15px_rgba(59,130,246,0.4)] flex items-center gap-2">
+              <Save size={14} /> {saving ? "Publishing..." : "Publish Site"}
+            </button>
+          </div>
         </div>
 
         {/* Tab Navigation */}

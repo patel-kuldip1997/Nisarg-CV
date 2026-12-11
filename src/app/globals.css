@@ -102,29 +102,29 @@ body {
 
 /* 1. Glassmorphism (Default) */
 [data-card-style="glassmorphism"] .glass-card {
-  background: rgba(20, 20, 20, 0.4);
+  background: var(--card-bg, rgba(20, 20, 20, 0.45));
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.14);
 }
 [data-card-style="glassmorphism"] .glass-card:hover {
-  transform: translateY(-8px) scale(1.01);
-  box-shadow: 0 15px 40px -10px color-mix(in srgb, var(--primary) 30%, transparent), 0 0 20px color-mix(in srgb, var(--accent) 10%, transparent);
+  transform: translateY(-6px) scale(1.01);
+  box-shadow: 0 15px 40px -10px color-mix(in srgb, var(--primary) 24%, transparent), 0 0 20px color-mix(in srgb, var(--accent) 10%, transparent);
   border-color: color-mix(in srgb, var(--primary) 40%, transparent);
-  background: rgba(30, 30, 30, 0.5);
+  background: var(--card-hover-bg, rgba(30, 30, 30, 0.6));
 }
 
-/* 2. Flat (Apple Minimalist) */
+/* 2. Flat (Apple Minimalist / Modern Corporate) */
 [data-card-style="flat"] .glass-card {
-  background: var(--surface-elevated);
-  border: 1px solid transparent;
-  box-shadow: none;
+  background: var(--card-bg, var(--surface));
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
 }
 [data-card-style="flat"] .glass-card:hover {
-  background: var(--surface);
-  border-color: var(--border);
-  transform: scale(1.02);
+  background: var(--card-hover-bg, var(--surface));
+  border-color: var(--primary);
+  transform: translateY(-2px);
 }
 
 /* 3. Outline (Wireframe/Tech) */
@@ -219,18 +219,19 @@ body {
 /* 1. Filled (Solid) */
 [data-button-style="filled"] .btn-primary {
   background: var(--primary);
-  color: white;
+  color: var(--on-primary, white);
   border: none;
 }
 [data-button-style="filled"] .btn-primary:hover {
   background: var(--secondary);
+  color: #ffffff;
   transform: translateY(-2px);
 }
 
 /* 2. Gradient (Shiny) */
 [data-button-style="gradient"] .btn-primary {
   background: linear-gradient(135deg, var(--primary), var(--secondary));
-  color: white;
+  color: var(--on-primary, white);
   border: none;
 }
 [data-button-style="gradient"] .btn-primary:hover {

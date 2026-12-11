@@ -43,6 +43,7 @@ export default function ThemesStudioPage() {
   const [viewport, setViewport] = useState<ViewportMode>("desktop");
   const [activeCategory, setActiveCategory] = useState<string>("All");
   const [applying, setApplying] = useState(false);
+  const [fromAdmin, setFromAdmin] = useState(false);
 
   // Live portfolio data fetched from existing APIs
   const [profile, setProfile] = useState<any>(null);
@@ -53,6 +54,16 @@ export default function ThemesStudioPage() {
   const [currentThemeDb, setCurrentThemeDb] = useState<any>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("from") === "admin") {
+      setFromAdmin(true);
+    } else {
+      fetch("/api/auth/me")
+        .then((r) => {
+          if (r.ok) setFromAdmin(true);
+        })
+        .catch(() => {});
+    }
     fetch("/api/profile").then((r) => r.json()).then((d) => !d?.error && setProfile(d)).catch(() => {});
     fetch("/api/skills").then((r) => r.json()).then((d) => Array.isArray(d) && setSkills(d)).catch(() => {});
     fetch("/api/experience").then((r) => r.json()).then((d) => Array.isArray(d) && setExperience(d)).catch(() => {});
@@ -100,6 +111,7 @@ export default function ThemesStudioPage() {
       if (res.ok) {
         const updated = await res.json();
         setCurrentThemeDb(updated);
+        window.dispatchEvent(new CustomEvent("theme-updated", { detail: updated }));
         toast.success(`Applied "${theme.name}" theme system to your live website!`);
       } else {
         toast.error("Please login to Admin (/admin/login) to apply themes to the live site.");
@@ -125,11 +137,12 @@ export default function ThemesStudioPage() {
         <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              href="/"
-              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-colors"
-              title="Back to Portfolio"
+              href={fromAdmin ? "/admin/theme" : "/"}
+              className="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold"
+              title={fromAdmin ? "Back to Admin Theme" : "Back to Portfolio"}
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={15} />
+              <span>{fromAdmin ? "Back to Admin" : "Home"}</span>
             </Link>
             <div>
               <div className="flex items-center gap-2">
@@ -215,6 +228,14 @@ export default function ThemesStudioPage() {
 
           {/* Export / Apply Actions */}
           <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 flex items-center gap-1.5"
+              title="Open Live Portfolio Website"
+            >
+              <Eye size={14} />
+              <span className="hidden sm:inline">View Live Site</span>
+            </Link>
             <button
               type="button"
               onClick={() =>

@@ -13,7 +13,7 @@ export default function Footer() {
     fetch('/api/profile').then(res => res.json()).then(data => setProfile(data));
   }, []);
 
-  if (pathname.startsWith("/admin") || !profile) return null;
+  if (pathname.startsWith("/admin") || pathname.startsWith("/themes") || !profile) return null;
 
   const getInitials = (name: string) => {
     if (!name) return "KP";

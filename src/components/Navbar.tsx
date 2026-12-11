@@ -13,14 +13,14 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Exclude admin routes
-  if (pathname.startsWith("/admin")) return null;
-
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Exclude admin and themes studio routes
+  if (pathname.startsWith("/admin") || pathname.startsWith("/themes")) return null;
 
   const navLinks = [
     { name: "Home", path: pathname === "/" ? "#home" : "/#home" },
